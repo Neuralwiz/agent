@@ -34,10 +34,10 @@ function normalizeUrl(value:string): string {
   } catch { return ""; }
 }
 function quoteReceipt(quote:string, receipts:ToolReceipt[]): ToolReceipt | undefined {
-  const needle = quote.replace(/\\s+/g," ").trim().toLocaleLowerCase();
+  const needle = quote.replace(/\s+/g," ").trim().toLocaleLowerCase();
   return receipts.find(receipt => receipt.status === "ok" && (
-    (typeof receipt.pageText === "string" && receipt.pageText.replace(/\\s+/g," ").toLocaleLowerCase().includes(needle)) ||
-    (receipt.sources || []).some(source => typeof source.text === "string" && source.text.replace(/\\s+/g," ").toLocaleLowerCase().includes(needle))
+    (typeof receipt.pageText === "string" && receipt.pageText.replace(/\s+/g," ").toLocaleLowerCase().includes(needle)) ||
+    (receipt.sources || []).some(source => typeof source.text === "string" && source.text.replace(/\s+/g," ").toLocaleLowerCase().includes(needle))
   ));
 }
 
