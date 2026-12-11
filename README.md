@@ -54,6 +54,8 @@ Production deploys run from `main` through Cloudflare Workers Builds to the Work
 
 Runtime secrets are provisioned directly on the Agent Worker in Cloudflare: `AGENT_OWNER_TOKEN` and `AGENT_JOURNAL_KEY`. Browser Run uses Cloudflare's Browser binding; mission history remains in Agent's own SQLite-backed Durable Object.
 
+After deployment, open Settings → Operator access in the app and paste the generated `AGENT_OWNER_TOKEN`. The browser keeps it in the current tab's memory only; it is not written to local storage. The xAI credential stays in NyaNinja and is accessed through the private `MODEL_GATEWAY` service binding.
+
 ## Development
 
 Requirements: Node.js 24+, npm.
