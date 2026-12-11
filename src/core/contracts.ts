@@ -56,9 +56,9 @@ export interface FetcherLike {
 
 export interface AgentEnv {
   SESSIONS: DurableObjectNamespace;
+  NINJA_MODEL: { completeTurn(input: { model: string; messages: import('./model').ModelMessage[]; tools: import('./model').ModelTool[] }): Promise<{ message: import('./model').ModelMessage; finishReason: string }> };
   BROWSER: BrowserRunBinding;
   ASSETS: FetcherLike;
-  XAI_API_KEY: string;
   XAI_MODEL?: string;
   AGENT_MODEL?: string;
   AGENT_MAX_TURNS?: string;
