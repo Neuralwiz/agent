@@ -1,7 +1,8 @@
 import type { BrowserObservation, BrowserRunBinding } from "./contracts";
 import { assertHostAllowed, assertReadOnlyAction, normalizePublicUrl, sanitizeUntrustedText } from "./security";
 
-type SocketResponse = Response & { webSocket?: WebSocket };
+type WorkerWebSocket = WebSocket & { accept(): void };
+type SocketResponse = Response & { webSocket?: WorkerWebSocket };
 type CdpMessage = { id?: number; result?: unknown; error?: { message?: string } };
 
 export interface BrowserSessionStore {
@@ -48,7 +49,13 @@ export class BrowserRunClient {
 
   async #sessionId(): Promise<string | null> {
     const value = await this.#storage.get(SESSION_KEY);
-    return typeof value === "string" && value.length < 200 ? value : null;
+    if (typeof value !== "string" || value.length >= 200) return null;
+    const session = await this.#binding.getSession(value);
+    if (session === null) {
+      await this.#storage.put(SESSION_KEY, null);
+      return null;
+    }
+    return value;
   }
 
   async #connect<T>(sessionId: string, operation: (socket: WebSocket) => Promise<T>): Promise<T> {
@@ -71,7 +78,7 @@ export class BrowserRunClient {
         if (url.protocol === "data:" || url.protocol === "blob:" || url.protocol === "about:") allowed = true;
         else {
           const hostAllowed = this.#allowedHosts.some(host => url.hostname === host || url.hostname.endsWith("." + host));
-          allowed = allowed && hostAllowed && !url.username && !url.password;
+          allowed = allowed && hostAllowed && !url.username && !url.password && !url.port;
         }
       } catch { allowed = false; }
       void this.#command(socket, allowed ? "Fetch.continueRequest" : "Fetch.failRequest",
@@ -124,7 +131,7 @@ export class BrowserRunClient {
     if (!sessionId) {
       // Persist the provider ID immediately. If the response is ambiguous, never blindly create a second session.
       const created = await this.#binding.acquire({
-        keepAlive: 120_000,
+        keepAlive: 600_000,
         targets: true,
         guardrails: { allowedDomains: this.#allowedHosts }
       });
