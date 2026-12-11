@@ -39,6 +39,7 @@ export async function runAgentTurn(input: {
   const addObservation = async (observation: {url:string;title:string;text:string;controls:unknown[];observedAt:string}) => {
     lastObservation = observation as unknown as Record<string, unknown>;
     await input.emit("browser.state", { phase: "observed", url: observation.url, title: observation.title, controls: observation.controls.length });
+    await input.emit("evidence.recorded", { kind:"observation", status:"passed", summary:"A fresh page snapshot was captured.", references:[{kind:"url",id:observation.url}] });
     return { url: observation.url, title: observation.title, pageText: observation.text, controls: observation.controls, observedAt: observation.observedAt };
   };
   registry.register({
