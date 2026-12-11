@@ -1,0 +1,74 @@
+export type MissionStatus = "queued" | "running" | "waiting_owner" | "verified" | "failed" | "blocked" | "unknown" | "cancelled";
+export type RiskClass = "read" | "write" | "external" | "destructive" | "identity";
+export type EvidenceStatus = "passed" | "failed" | "not_run" | "unknown" | "needs_human";
+export type EventKind = "mission.started" | "assistant.delta" | "assistant.message" | "activity" | "browser.state" | "approval.required" | "evidence.recorded" | "mission.finished" | "mission.error";
+
+export interface Mission {
+  id: string;
+  conversationId: string;
+  ownerId: string;
+  goal: string;
+  status: MissionStatus;
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+  browserSessionId?: string;
+  allowedHosts: string[];
+}
+
+export interface MissionEvent<T = Record<string, unknown>> {
+  id: string;
+  missionId: string;
+  seq: number;
+  kind: EventKind;
+  at: string;
+  payload: T;
+  previousDigest: string | null;
+  digest: string;
+}
+
+export interface Evidence {
+  id: string;
+  missionId: string;
+  kind: "browser" | "observation" | "approval" | "model" | "test";
+  status: EvidenceStatus;
+  summary: string;
+  sourceDigest?: string;
+  artifactDigest?: string;
+  references: Array<{ kind: string; id: string; digest?: string }>;
+  at: string;
+}
+
+export interface BrowserObservation {
+  url: string;
+  title: string;
+  text: string;
+  controls: Array<{ role: "button" | "link" | "field" | "selection"; name: string; enabled: boolean; visible: boolean }>;
+  observedAt: string;
+}
+
+export interface AgentEnv {
+  SESSIONS: DurableObjectNamespace;
+  BROWSER: BrowserRunBinding;
+  ASSETS: Fetcher;
+  XAI_API_KEY: string;
+  XAI_MODEL?: string;
+  AGENT_MODEL?: string;
+  AGENT_MAX_TURNS?: string;
+  AGENT_MAX_ACTIONS?: string;
+  AGENT_OWNER_TOKEN: string;
+}
+
+export interface BrowserRunBinding {
+  acquire(options?: Record<string, unknown>): Promise<{ sessionId: string; targets?: Array<{ id: string; type: string; url?: string }> }>;
+  connectSession(sessionId: string, options?: Record<string, unknown>): Promise<{ webSocket: Fetcher }>;
+  closeSession(sessionId: string): Promise<unknown>;
+  getLiveView(sessionId: string, options?: Record<string, unknown>): Promise<{ devtoolsFrontendUrl: string }>;
+  devtools: { listTargets(sessionId: string, options?: Record<string, unknown>): Promise<Array<{ id: string; type: string; url?: string; title?: string }>> };
+}
+
+export interface DurableObjectNamespace {
+  idFromName(name: string): DurableObjectId;
+  get(id: DurableObjectId): { fetch(request: Request): Promise<Response> };
+}
+export interface DurableObjectId {}
