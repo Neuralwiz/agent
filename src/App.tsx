@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowUp, Globe2, LockKeyhole, Plus, Settings2, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 
@@ -142,7 +142,8 @@ export default function App() {
       <a className="brand" href="/" aria-label="Agent home"><span className="brand-mark"><Sparkles size={16}/></span><span>agent</span></a>
       <div className="topbar-right">
         <span className={"status-dot "+(busy?"active":"")} />
-        <span className="status-label">{busy ? "Working" : "Ready"}</span>
+        <span className="status-label">{busy ? "Working" : missionStatus === "waiting_owner" ? "Waiting for you" : missionStatus === "unknown" ? "Needs review" : "Ready"}</span>
+        <button className="new-chat-button" disabled={busy} onClick={newConversation}><Plus size={14}/> New chat</button>
         <button className="icon-button" aria-label="Settings" onClick={()=>setShowSettings(value=>!value)}><Settings2 size={17}/></button>
       </div>
     </header>
