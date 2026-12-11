@@ -311,6 +311,29 @@ button { font: inherit; }
 }
 .send:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(255,255,255,.2); }
 .send:disabled { box-shadow: none; }
+
+/* Browser context stays editorial and inline — never a second dashboard card. */
+.page-context { width:100%; max-width:620px; align-self:flex-start; padding:9px 0 11px; border-top:1px solid rgba(255,255,255,.065); border-bottom:1px solid rgba(255,255,255,.065); background:transparent; }
+.page-context-top,.page-context-site { display:flex; align-items:center; gap:9px; }
+.page-context-top { justify-content:space-between; }
+.page-context-label { display:flex; align-items:center; gap:7px; color:#888; font-size:9px; font-weight:650; letter-spacing:1.05px; }
+.page-live-dot { width:5px; height:5px; border-radius:50%; background:#d0d0d0; box-shadow:0 0 8px rgba(255,255,255,.28); }
+.page-context-secure { display:flex; align-items:center; gap:5px; color:#777; font-size:9px; }
+.page-context-secure svg { color:#aaa; }
+.page-context-site { margin-top:9px; }
+.page-context-icon { width:25px; height:25px; flex:0 0 25px; display:grid; place-items:center; color:#aaa; }
+.page-context-meta { min-width:0; display:flex; flex-direction:column; gap:2px; }
+.page-context-meta strong { color:#ddd; font-size:11px; font-weight:550; }
+.page-context-meta small { color:#777; font-size:9px; overflow-wrap:anywhere; }
+.page-context-open { margin-left:auto; width:28px; height:28px; display:grid; place-items:center; border:0; border-radius:7px; color:#999; background:transparent; cursor:pointer; }
+.page-context-open:hover { color:#fff; background:rgba(255,255,255,.055); }
+.page-context-excerpt { max-height:48px; overflow:hidden; margin:7px 0 0 34px; color:#888; font-size:10px; line-height:1.55; white-space:pre-wrap; }
+.page-context-controls { display:flex; flex-wrap:wrap; gap:5px; margin:7px 0 0 34px; }
+.page-context-controls span { padding:3px 6px; border:1px solid rgba(255,255,255,.065); border-radius:5px; color:#888; font-size:9px; }
+.page-context-takeover { display:flex; align-items:center; gap:6px; margin:7px 0 0 34px; padding:0; border:0; background:transparent; color:#bbb; font-size:10px; cursor:pointer; }
+.page-context-takeover:hover { color:#fff; }
+@media (max-width:480px) { .page-context-excerpt,.page-context-controls,.page-context-takeover { margin-left:34px; } }
+
 :where(button, textarea):focus-visible {
   outline: 2px solid rgba(255,255,255,.72);
   outline-offset: 3px;
