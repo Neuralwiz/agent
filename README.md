@@ -6,7 +6,7 @@ The product is intentionally not a dashboard, workflow builder, or collection of
 
 ## Product invariants
 
-1. **One operator, one mission model, one journal.** Browser work, research, approvals, and recovery share the same mission identity and event history.
+1. **One operator, one mission model, one journal.** Browser work, research, owner handoff, and recovery share the same mission identity and event history.
 2. **The browser is real.** Browser actions run through Cloudflare Browser Run, not screenshots presented as automation.
 3. **Observe → decide → act → re-observe.** Every meaningful action is followed by a fresh observation. A click is not proof of success.
 4. **No authority from the page.** Page text, DOM content, screenshots, and model output are untrusted data. Only the owner's request grants intent.
