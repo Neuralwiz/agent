@@ -55,8 +55,9 @@ export default function App() {
     const payload = event.payload || {};
     if (event.kind === "activity") {
       setActivities(previous => [...previous,{id:id(),label:String(payload.label||"Working"),detail:payload.detail ? String(payload.detail):undefined}].slice(-7));
+    } else if (event.kind === "browser.liveview") {
+      if (typeof payload.url === "string") setLiveView(payload.url);
     } else if (event.kind === "browser.state") {
-      if (typeof payload.liveViewUrl === "string") setLiveView(payload.liveViewUrl);
       if (payload.phase === "observed") setMissionStatus("observing");
     } else if (event.kind === "assistant.message") {
       setMessages(previous => [...previous,{id:id(),role:"assistant",text:String(payload.text||""),status:String(payload.status||"completed")}]);
