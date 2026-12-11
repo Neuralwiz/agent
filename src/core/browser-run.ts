@@ -84,7 +84,7 @@ export class BrowserRunClient {
 
   async #evaluate<T>(socket: WebSocket, expression: string): Promise<T> {
     const response = await this.#command<{ result?: { value?: T; exceptionDetails?: unknown } }>(socket, "Runtime.evaluate", {
-      expression, returnByValue: true, awaitPromise: true, userGesture: false
+      expression, returnByValue: true, awaitPromise: true, userGesture: true
     });
     if (response?.exceptionDetails) throw new Error("BROWSER_PAGE_EVALUATION_FAILED");
     return response?.result?.value as T;
