@@ -13,6 +13,7 @@ interface DurableState {
   };
 }
 interface EventRow { seq:number; id:string; kind:string; payload:string; at:string; digest:string; signature:string; previous_digest:string|null }
+interface StreamEvent { id:string; seq:number; kind:string; at:string; payload:Record<string,unknown>; digest?:string; signature?:string; previousDigest?:string|null }
 interface TurnBody { text:string; conversationId:string; turnId:string }
 
 const safeCode = (error: unknown) => {
@@ -93,7 +94,7 @@ export class AgentSession {
     const stream = new ReadableStream<Uint8Array>({
       start: controller => {
         const encoder = new TextEncoder();
-        const push = (event: MissionEvent) => {
+        const push = (event: StreamEvent) => {
           try { controller.enqueue(encoder.encode(`id: ${event.seq}\nevent: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`)); } catch { /* disconnected subscriber; journal remains durable */ }
         };
         this.#active = true;
@@ -115,7 +116,7 @@ export class AgentSession {
     }});
   }
 
-  async #run(request: Request, push: (event: MissionEvent) => void, signal: AbortSignal): Promise<void> {
+  async #run(request: Request, push: (event: StreamEvent) => void, signal: AbortSignal): Promise<void> {
     const body = await request.json() as Partial<TurnBody>;
     const text = typeof body.text === "string" ? body.text.trim() : "";
     const conversationId = typeof body.conversationId === "string" ? body.conversationId : "";
@@ -134,6 +135,12 @@ export class AgentSession {
     await this.#ctx.storage.put(turnKey, { status:"running", firstSeq:first.seq });
     push(first);
     const emit = async (kind:string, payload:Record<string,unknown>) => {
+      if (kind === "browser.liveview") {
+        // Live View URLs are bearer credentials: stream them once, never persist them.
+        push({ id:uuid(), seq:0, kind, at:new Date().toISOString(), payload:{ ...payload, missionId, turnId } });
+        await this.#append("browser.state", { phase:"live-view-issued", liveViewAvailable:true, missionId, turnId });
+        return;
+      }
       const event = await this.#append(kind, { ...payload, missionId, turnId });
       push(event);
     };
