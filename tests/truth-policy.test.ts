@@ -20,7 +20,7 @@ describe("evidence-backed answer policy", () => {
     expect(result.violations).toEqual([]);
     expect(result.answer).toContain("I have not submitted");
   });
-  it("never treats a browser observation as verification", () => {
+  it("recognizes Swedish action claims and blocks unsupported mutations", () => {\n    const result = validateAnswer("Jag öppnade sidan och jag publicerade inlägget.",[{tool:"browser_open",status:"ok"}]);\n    expect(result.violations).toContain("external_action");\n    expect(result.answer).not.toContain("publicerade inlägget");\n  });\n  it("never treats a browser observation as verification", () => {
     const result = validateAnswer("I verified that the website is secure.",[
       {tool:"browser_observe",status:"ok"}
     ]);
