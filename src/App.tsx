@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Globe2, LockKeyhole, Plus, Settings2, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, Globe2, LockKeyhole, Settings2, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 
 type Message = { id:string; role:"user"|"assistant"; text:string; status?:string };
 type Activity = { id:string; label:string; detail?:string };
