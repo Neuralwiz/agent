@@ -1,18 +1,6 @@
 import type { AgentEnv } from "../core/contracts";
 import { AgentSession } from "./session";
 
-const encoder = new TextEncoder();
-async function equalSecret(expected: string, actual: string): Promise<boolean> {
-  if (!expected || !actual || expected.length > 512 || actual.length > 512) return false;
-  const [a,b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
-    crypto.subtle.digest("SHA-256", encoder.encode(actual))
-  ]);
-  const left = new Uint8Array(a), right = new Uint8Array(b);
-  let mismatch = 0;
-  for (let i=0;i<left.length;i++) mismatch |= left[i] ^ right[i];
-  return mismatch === 0;
-}
 function json(status:number, body:Record<string,unknown>) {
   return Response.json(body,{status,headers:{"cache-control":"no-store"}});
 }
@@ -28,10 +16,10 @@ export default {
       return json(ok ? 200 : 503,{ ok, product:"agent", browserRun:!!env.BROWSER, modelGateway:model.ok === true });
     }
     if (url.pathname.startsWith("/api/")) {
-      const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i,"") || "";
-      if (!env.AGENT_OWNER_TOKEN || env.AGENT_OWNER_TOKEN.length < 32) return json(503,{error:"OWNER_TOKEN_NOT_CONFIGURED"});
+      const localDevelopment = env.AGENT_LOCAL_DEV === "1" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+      const accessAssertion = request.headers.get("cf-access-jwt-assertion") || "";
+      if (!localDevelopment && accessAssertion.split(".").length !== 3) return json(401,{error:"CLOUDFLARE_ACCESS_REQUIRED"});
       if (!env.AGENT_JOURNAL_KEY || env.AGENT_JOURNAL_KEY.length < 32) return json(503,{error:"JOURNAL_SIGNING_KEY_NOT_CONFIGURED"});
-      if (!await equalSecret(env.AGENT_OWNER_TOKEN,token)) return json(401,{error:"OWNER_AUTH_REQUIRED"});
       const body = request.method === "POST" && !url.searchParams.has("conversation") ? await request.clone().json().catch(()=>null) : null;
       const bodyConversation = body && typeof body === "object" ? (body as Record<string,unknown>).conversationId : null;
       const conversationId = url.searchParams.get("conversation") || bodyConversation;
