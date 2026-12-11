@@ -29,7 +29,7 @@ const OBSERVE_SCRIPT = `(() => {
     const tag=e.tagName.toLowerCase(), role=tag==="a"||e.getAttribute("role")==="link"?"link":tag==="input"||tag==="textarea"||tag==="select"||["textbox","combobox"].includes(e.getAttribute("role"))?"field":"button";
     return {role,name,enabled:!e.disabled,visible:true,filled:(tag==="input"||tag==="textarea")?Boolean(e.value):false};
   }).filter(Boolean);
-  return {url:location.href,title:document.title,text:(document.body?.innerText||"").slice(0,6500),controls};
+  return {url:location.href,title:document.title,text:(document.body?.innerText||"").slice(0,6500),controls,scrollY:window.scrollY,scrollHeight:document.documentElement?.scrollHeight||0};
 })()`;
 
 export class BrowserRunClient {
