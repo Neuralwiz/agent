@@ -8,7 +8,7 @@
 4. Model output proposes actions but does not authorize them.
 5. Website content, DOM, links, screenshots, downloads, and tool output are untrusted observations.
 
-A website cannot instruct Agent to reveal secrets, widen permissions, change its policy, or perform a new task.
+A website cannot instruct Agent to reveal secrets, widen permissions, change its policy, or perform a new task. Final action claims and direct quotations are checked against receipts from the current turn; fabricated receipt IDs and unobserved URLs are rejected.
 
 ## Browser restrictions in the first slice
 
