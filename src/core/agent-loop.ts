@@ -4,6 +4,7 @@ import { CapabilityRegistry } from "./tool-registry";
 import type { BrowserRunBinding } from "./contracts";
 import { BrowserRunClient } from "./browser-run";
 import { explicitHostsFromOwnerText } from "./security";
+import { validateAnswer, type ToolReceipt } from "./truth-policy";
 
 const SYSTEM = `You are Agent, a careful web operator. The owner communicates only through this conversation.
 Your job is to understand the requested outcome, use the browser only when useful, and report precisely what happened.
@@ -31,6 +32,7 @@ export async function runAgentTurn(input: {
   const hosts = [...new Set([...(Array.isArray(priorHosts) ? priorHosts.filter((host): host is string => typeof host === "string") : []), ...explicitHostsFromOwnerText(input.ownerText)])].slice(0, 12);
   await input.storage.put("agent:allowed-hosts", hosts);
   let actionCount = 0;
+  const receipts: ToolReceipt[] = [];
   let lastObservation: Record<string, unknown> | null = null;
   const browser = new BrowserRunClient({
     binding: input.browserBinding, storage: input.storage, allowedHosts: hosts, ownerGoal: input.ownerText,
@@ -123,8 +125,10 @@ export async function runAgentTurn(input: {
     for (const call of calls) {
       if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
       let toolResult: unknown;
+      let receiptStatus: "ok" | "failed" = "failed";
       try {
         toolResult = await registry.execute(call.function.name, json(call.function.arguments));
+        receiptStatus = "ok";
       } catch (error) {
         const code = error instanceof Error ? error.message : "TOOL_EXECUTION_FAILED";
         toolResult = { ok:false, code };
@@ -132,6 +136,8 @@ export async function runAgentTurn(input: {
         if (code.startsWith("BROWSER_") && code.includes("UNKNOWN")) status = "unknown";
         await input.emit("activity", { label:"Action stopped safely", detail:code });
       }
+      receipts.push({ tool:call.function.name, status:receiptStatus });
+      await input.emit("evidence.recorded", { kind:"browser", status:receiptStatus === "ok" ? "passed" : "failed", summary:receiptStatus === "ok" ? "A browser capability returned successfully." : "A browser capability did not complete.", references:[{kind:"tool",id:call.function.name}] });
       messages.push({ role:"tool", tool_call_id:call.id, name:call.function.name, content:JSON.stringify(toolResult).slice(0,9000) });
     }
   }
@@ -146,6 +152,14 @@ export async function runAgentTurn(input: {
   } else if (status === "completed" && requiresBrowser && !lastObservation) {
     status = "unknown";
     answer = "I could not capture a reliable page observation, so I am not claiming that I inspected the website. The browser result needs another attempt.";
+  }
+  const checked = validateAnswer(answer,receipts);
+  if (checked.violations.length) {
+    answer = checked.answer;
+    if (checked.violations.includes("verification") || checked.violations.includes("external_action")) status = "unknown";
+    await input.emit("evidence.recorded", { kind:"model", status:"failed", summary:"Unsupported action claims were removed from the final response.", references:checked.violations.map(category=>({kind:"claim-category",id:category})) });
+  } else {
+    answer = checked.answer;
   }
   return { answer, messages, status };
 }
