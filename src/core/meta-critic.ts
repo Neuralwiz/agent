@@ -44,7 +44,7 @@ export async function reviewMissionOutcome(input: {
   receipts: ToolReceipt[];
   signal?: AbortSignal;
 }): Promise<MissionReview> {
-  if (input.signal?.aborted) return unavailable();
+  if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
   const evidence = input.receipts.map(receipt => ({
     id: receipt.id,
     capability: receipt.tool,
@@ -72,8 +72,10 @@ export async function reviewMissionOutcome(input: {
         }
       ]
     });
+    if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
     return parseReview(response.message.content);
-  } catch {
+  } catch (error) {
+    if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
     return unavailable();
   }
 }
