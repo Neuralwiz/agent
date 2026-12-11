@@ -1,4 +1,4 @@
-export type MissionStatus = "queued" | "running" | "waiting_owner" | "verified" | "failed" | "blocked" | "unknown" | "cancelled";
+export type MissionStatus = "queued" | "running" | "waiting_owner" | "completed" | "verified" | "failed" | "blocked" | "unknown" | "cancelled";
 export type RiskClass = "read" | "write" | "external" | "destructive" | "identity";
 export type EvidenceStatus = "passed" | "failed" | "not_run" | "unknown" | "needs_human";
 export type EventKind = "mission.started" | "assistant.delta" | "assistant.message" | "activity" | "browser.state" | "approval.required" | "evidence.recorded" | "mission.finished" | "mission.error";
@@ -47,10 +47,14 @@ export interface BrowserObservation {
   observedAt: string;
 }
 
+export interface FetcherLike {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
+
 export interface AgentEnv {
   SESSIONS: DurableObjectNamespace;
   BROWSER: BrowserRunBinding;
-  ASSETS: Fetcher;
+  ASSETS: FetcherLike;
   XAI_API_KEY: string;
   XAI_MODEL?: string;
   AGENT_MODEL?: string;
@@ -61,7 +65,7 @@ export interface AgentEnv {
 
 export interface BrowserRunBinding {
   acquire(options?: Record<string, unknown>): Promise<{ sessionId: string; targets?: Array<{ id: string; type: string; url?: string }> }>;
-  connectSession(sessionId: string, options?: Record<string, unknown>): Promise<{ webSocket: Fetcher }>;
+  connectSession(sessionId: string, options?: Record<string, unknown>): Promise<{ webSocket: FetcherLike }>;
   closeSession(sessionId: string): Promise<unknown>;
   getLiveView(sessionId: string, options?: Record<string, unknown>): Promise<{ devtoolsFrontendUrl: string }>;
   devtools: { listTargets(sessionId: string, options?: Record<string, unknown>): Promise<Array<{ id: string; type: string; url?: string; title?: string }>> };
