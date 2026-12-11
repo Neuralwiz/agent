@@ -1,7 +1,7 @@
 export type MissionStatus = "queued" | "running" | "waiting_owner" | "completed" | "verified" | "failed" | "blocked" | "unknown" | "cancelled";
 export type RiskClass = "read" | "write" | "external" | "destructive" | "identity";
 export type EvidenceStatus = "passed" | "failed" | "not_run" | "unknown" | "needs_human";
-export type EventKind = "mission.started" | "assistant.delta" | "assistant.message" | "activity" | "browser.state" | "approval.required" | "evidence.recorded" | "mission.finished" | "mission.error";
+export type EventKind = "mission.started" | "assistant.delta" | "assistant.message" | "activity" | "browser.state" | "browser.liveview" | "approval.required" | "evidence.recorded" | "mission.finished" | "mission.error";
 
 export interface Mission {
   id: string;
