@@ -1,0 +1,77 @@
+# Agent
+
+**Agent is a chat-first web operator.** One conversation is the control surface; a persistent browser session is the execution environment; the mission journal is the source of truth.
+
+The product is intentionally not a dashboard, workflow builder, or collection of disconnected agents. The owner states an outcome. Agent interprets it, plans a bounded mission, uses the browser, verifies the observed result, and reports only what the journal can support.
+
+## Product invariants
+
+1. **One operator, one mission model, one journal.** Browser work, research, approvals, and recovery share the same mission identity and event history.
+2. **The browser is real.** Browser actions run through Cloudflare Browser Run, not screenshots presented as automation.
+3. **Observe → decide → act → verify.** Every meaningful action is followed by a fresh observation. A click is not proof of success.
+4. **No authority from the page.** Page text, DOM content, screenshots, and model output are untrusted data. Only the owner's request grants intent.
+5. **Explicit boundaries.** Public reads can run within scope. External, destructive, financial, identity, and submission actions require owner intervention or remain unavailable.
+6. **No silent replay.** Interrupted or uncertain actions become `unknown`; they are not blindly repeated.
+7. **Truthful outcomes.** `not_run`, `unknown`, `needs_human`, `failed`, and `verified` are distinct states.
+8. **Chat first.** Live browser view, mission detail, and approvals appear in context, never as mandatory control panels.
+
+## Architecture
+
+```
+React chat
+   │ POST /api/turn + SSE
+Cloudflare Worker
+   │ owner-scoped Durable Object
+AgentSession (SQLite-backed)
+   ├── Mission state machine + append-only journal
+   ├── Idempotency + active-run lease + checkpoints
+   ├── Model gateway (xAI-compatible chat completions)
+   ├── Capability registry + policy gate
+   └── Browser Run adapter (persistent CDP session)
+         ├── observe / navigate / click / fill / scroll
+         ├── scoped host guardrails
+         └── short-lived Live View
+```
+
+The first vertical slice is deliberately narrow: chat, persistent mission state, public browsing, bounded interaction, event streaming, and honest receipts. Code editing, local computer control, email, payments, publishing, and broad integrations are later capabilities, not fake buttons in v1.
+
+## Source lineage
+
+The design is informed by strong, specific ideas found in the user's projects:
+
+- **Ninja:** browser mission loop, adaptive observation, URL and DOM policy, stagnation detection, owner-scoped execution, and evidence-backed outcome claims.
+- **NyaNinja:** atomic mission event reduction, durable leases, resumable live runs, tool schema validation, bounded task graphs, and digest-bound evidence.
+- **Serpent:** explicit risk classes, fail-closed approvals, action truth policy, recovery decisions, and persisted browser-session metadata.
+- **Serpent Omega:** independent meta-critique, mutation resistance, bounded candidate selection, and restore-on-regression.
+- **Planka:** real CDP interaction, sensitive-field filtering, exact-payload one-time approvals, spend ceilings, compact world state, and human handoff.
+- **NinjaBuild:** clear owner control, inspectable diffs, live process output, and a strong separation between a proposed action and an applied action.
+
+These are design inputs, not copied implementations. Agent owns fresh contracts and a single coherent runtime.
+
+## Development
+
+Requirements: Node.js 22.16+, npm.
+
+```bash
+npm install
+npm run dev
+```
+
+Configure server-side secrets before enabling model-backed turns:
+
+```bash
+npx wrangler secret put XAI_API_KEY
+npx wrangler secret put XAI_MODEL
+```
+
+The browser integration requires the Cloudflare Browser Run binding and an account with Browser Run enabled. Never put API tokens in frontend code or commit secrets.
+
+## Verification language
+
+- **Implemented** means code exists.
+- **Connected** means the runtime path imports and invokes it.
+- **Tested** means a named test actually ran.
+- **Live** means the deployed service was exercised.
+- **Verified** means the intended outcome was independently observed and tied to the exact run.
+
+A successful deployment, model response, browser click, or build is not by itself proof that the owner's goal was achieved.
