@@ -63,8 +63,8 @@ export interface AgentEnv {
   AGENT_MODEL?: string;
   AGENT_MAX_TURNS?: string;
   AGENT_MAX_ACTIONS?: string;
-  AGENT_OWNER_TOKEN: string;
   AGENT_JOURNAL_KEY: string;
+  AGENT_LOCAL_DEV?: string;
 }
 
 export interface BrowserRunBinding {
