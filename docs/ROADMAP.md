@@ -7,6 +7,7 @@
 - [x] Conversation-scoped Durable Object
 - [x] Durable, HMAC-signed digest-chained event journal
 - [x] Browser progress fingerprints and repeated-action stagnation guard
+- [x] Same-run receipt IDs and deterministic final-claim validation
 - [x] Bounded tool-calling loop
 - [x] Browser Run session and CDP adapter
 - [x] Owner-derived host scope
