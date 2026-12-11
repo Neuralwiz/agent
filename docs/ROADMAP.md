@@ -8,6 +8,9 @@
 - [x] Durable, HMAC-signed digest-chained event journal
 - [x] Browser progress fingerprints and repeated-action stagnation guard
 - [x] Same-run receipt IDs and deterministic final-claim validation
+- [x] Independent advisory MetaCritic review after the deterministic truth gate
+- [x] Adaptive objective/proof checkpoints in the operator loop
+- [x] Persistent conversation identity across browser restarts
 - [x] Bounded tool-calling loop
 - [x] Browser Run session and CDP adapter
 - [x] Owner-derived host scope
@@ -19,11 +22,12 @@
 
 ## Slice 2 — Reliable browsing
 
-- [ ] Multi-tab model with explicit tab identity
+- [x] Host-scoped discovery and switching among existing browser tabs
+- [ ] Create and manage additional tabs with explicit tab identity
 - [ ] Search engine and source discovery with per-source host grants
 - [ ] Better accessibility-tree snapshots and element grounding
 - [ ] Navigation wait strategy based on lifecycle and stable DOM
-- [ ] Screenshot evidence and visual state comparison
+- [ ] Screenshot evidence and visual state comparison (requires multimodal model input)
 - [ ] Session expiry/reconnect tests
 - [ ] Continuous method-level network enforcement between CDP operations (persistent connection or a verified egress design)
 - [ ] Browser run lease and recovery after Durable Object restart
@@ -43,7 +47,9 @@
 - [ ] Read and write project files in an isolated workspace
 - [ ] Preview, test, repair, and verify web projects
 - [ ] GitHub and connected-service adapters
+- [ ] Durable per-action mission checkpoints and restart reconciliation
 - [ ] Unified project memory and cross-turn checkpoints
+- [ ] MetaCritic regression review for code/workspace changes (requires isolated workspace)
 - [ ] Independent acceptance evaluators for different task classes
 
 ## Release gate
