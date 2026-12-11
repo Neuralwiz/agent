@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowUp, Globe2, LockKeyhole, Plus, Settings2, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 
@@ -27,6 +27,29 @@ export default function App() {
   const [missionStatus,setMissionStatus] = useState("ready");
   const abortRef = useRef<AbortController|null>(null);
   const endRef = useRef<HTMLDivElement|null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void fetch("/api/events?conversation="+encodeURIComponent(conversationId), {
+      headers: { authorization:"Bearer "+token }
+    }).then(async response => {
+      if (!response.ok) return;
+      const events = await response.json() as AgentEvent[];
+      if (!active) return;
+      const restored: Message[] = [];
+      for (const event of events) {
+        const payload = event.payload || {};
+        if (event.kind === "mission.started" && typeof payload.goal === "string") {
+          restored.push({id:event.seq+"-user",role:"user",text:String(payload.goal)});
+        } else if (event.kind === "assistant.message" && typeof payload.text === "string") {
+          restored.push({id:event.seq+"-assistant",role:"assistant",text:String(payload.text),status:String(payload.status||"completed")});
+        }
+      }
+      setMessages(restored.slice(-80));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [token,conversationId]);
 
   const handleEvent = (event:AgentEvent) => {
     const payload = event.payload || {};
@@ -97,7 +120,7 @@ export default function App() {
     }
   };
 
-  const stop = () => abortRef.current?.abort();
+  const stop = async () => {\n    try {\n      const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",headers:{"authorization":"Bearer "+token}});\n      if (!response.ok) abortRef.current?.abort();\n    } catch { abortRef.current?.abort(); }\n  };
   return <main className="app-shell">
     <header className="topbar">
       <a className="brand" href="/" aria-label="Agent home"><span className="brand-mark"><Sparkles size={16}/></span><span>agent</span></a>
@@ -114,7 +137,7 @@ export default function App() {
         <h1>What should I<br/><span>take care of?</span></h1>
         <p>Research, navigate and get real work done on the web.<br/>One conversation. One capable operator.</p>
         <div className="suggestions">
-          {["Explore a website and summarize what matters","Compare products across a few websites","Inspect my website and find usability issues"].map(item=><button key={item} onClick={()=>setDraft(item)}>{item}<ArrowUp size={14}/></button>)}
+          {["Open example.com and summarize the homepage","Read a public article and extract the key points","Inspect a website I share and find usability issues"].map(item=><button key={item} onClick={()=>setDraft(item)}>{item}<ArrowUp size={14}/></button>)}
         </div>
       </div> : <div className="message-list">
         {messages.map(message=><article key={message.id} className={"message "+message.role}>
