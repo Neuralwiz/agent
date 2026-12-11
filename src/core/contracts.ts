@@ -65,6 +65,7 @@ export interface AgentEnv {
 
 export interface BrowserRunBinding {
   acquire(options?: Record<string, unknown>): Promise<{ sessionId: string; targets?: Array<{ id: string; type: string; url?: string }> }>;
+  getSession(sessionId: string): Promise<unknown | null>;
   connectSession(sessionId: string, options?: Record<string, unknown>): Promise<{ webSocket: FetcherLike }>;
   closeSession(sessionId: string): Promise<unknown>;
   getLiveView(sessionId: string, options?: Record<string, unknown>): Promise<{ devtoolsFrontendUrl: string }>;
