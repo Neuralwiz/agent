@@ -24,6 +24,8 @@
   },
   "vars": {
     "AGENT_MODEL": "grok-4.1",
+    "CF_ACCESS_TEAM_DOMAIN": "https://blue-paper-daba.cloudflareaccess.com",
+    "CF_ACCESS_AUD": "391eabfcdd6fa46cfe1e21285587a9bb782ef65bc91cae51b245fa10e83bcbca",
     "AGENT_MAX_TURNS": "8",
     "AGENT_MAX_ACTIONS": "18"
   }
