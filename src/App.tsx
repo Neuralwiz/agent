@@ -16,7 +16,6 @@ const conversation = () => {
 
 export default function App() {
   const [conversationId,setConversationId] = useState(conversation);
-  const [token,setToken] = useState("");
   const [showSettings,setShowSettings] = useState(false);
   const [chatOpen,setChatOpen] = useState(true);
   const [address,setAddress] = useState("");
@@ -33,10 +32,8 @@ export default function App() {
   const composerRef = useRef<HTMLTextAreaElement|null>(null);
 
   useEffect(() => {
-    if (!token) return;
     let active = true;
     void fetch("/api/events?conversation="+encodeURIComponent(conversationId), {
-      headers: { authorization:"Bearer "+token }
     }).then(async response => {
       if (!response.ok) return;
       const events = await response.json() as AgentEvent[];
@@ -53,7 +50,7 @@ export default function App() {
       setMessages(restored.slice(-80));
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [token,conversationId]);
+  }, [conversationId]);
 
   const handleEvent = (event:AgentEvent) => {
     const payload = event.payload || {};
@@ -84,7 +81,6 @@ export default function App() {
     event?.preventDefault();
     const text = draft.trim();
     if (!text || busy) return;
-    if (!token.trim()) { setShowSettings(true); setNotice("Add your private Agent access token to connect."); return; }
     setDraft("");
     setMessages(previous => [...previous,{id:id(),role:"user",text}]);
     setActivities([{id:id(),label:"Starting your mission",detail:"Connecting the conversation to the operator"}]);
@@ -96,7 +92,7 @@ export default function App() {
     try {
       const response = await fetch("/api/turn",{
         method:"POST",
-        headers:{"content-type":"application/json","authorization":"Bearer "+token},
+        headers:{"content-type":"application/json"},
         body:JSON.stringify({text,conversationId,turnId:id()}),
         signal:controller.signal
       });
@@ -154,7 +150,7 @@ export default function App() {
 
   const stop = async () => {
     try {
-      const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",headers:{"authorization":"Bearer "+token}});
+      const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",});
       if (!response.ok) abortRef.current?.abort();
     } catch { abortRef.current?.abort(); }
   };
@@ -219,9 +215,8 @@ export default function App() {
     </nav>
     {showSettings&&<div className="settings-backdrop" onClick={()=>setShowSettings(false)}><section className="settings-panel" onClick={event=>event.stopPropagation()}>
       <div className="settings-head"><div><span className="settings-kicker">CONNECTION</span><h2>Operator access</h2></div><button className="chrome-icon" onClick={()=>setShowSettings(false)} aria-label="Close settings"><X size={17}/></button></div>
-      <p>Connect your private Agent deployment. Your access token stays in this tab's memory and is never saved to local storage.</p>
-      <label htmlFor="owner-token">Owner access token</label><input id="owner-token" type="password" autoComplete="off" value={token} onChange={event=>setToken(event.target.value)} placeholder="Paste your token"/>
-      <div className="settings-foot"><span><LockKeyhole size={13}/> Private connection</span><button onClick={()=>setShowSettings(false)}>Done</button></div>
+      <p>Agent is protected by Cloudflare Access. Your Cloudflare account membership controls who can open this deployment. No shared access token is stored in this browser.</p>
+      <div className="settings-foot"><span><LockKeyhole size={13}/> Cloudflare Access</span><button onClick={()=>setShowSettings(false)}>Done</button></div>
     </section></div>}
   </main>;
 }
