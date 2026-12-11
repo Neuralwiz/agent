@@ -1,0 +1,142 @@
+import type { AgentEnv, MissionEvent, MissionStatus } from "../core/contracts";
+import type { ModelMessage } from "../core/model";
+import { runAgentTurn } from "../core/agent-loop";
+import { createJournalEvent } from "../core/journal";
+import { transitionMission } from "../core/mission-state";
+
+interface SqlCursor<T> { toArray(): T[]; one(): T | undefined }
+interface DurableState {
+  storage: {
+    get<T>(key: string): Promise<T | undefined>;
+    put<T>(key: string, value: T): Promise<void>;
+    sql: { exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]): SqlCursor<T> };
+  };
+}
+interface EventRow { seq:number; id:string; kind:string; payload:string; at:string; digest:string; previous_digest:string|null }
+interface TurnBody { text:string; conversationId:string; turnId:string }
+
+const safeCode = (error: unknown) => {
+  const raw = error instanceof Error ? error.message : "AGENT_RUNTIME_FAILED";
+  return /^[A-Z0-9_:.-]{3,100}$/.test(raw) ? raw : "AGENT_RUNTIME_FAILED";
+};
+const uuid = () => crypto.randomUUID();
+
+export class AgentSession {
+  readonly #ctx: DurableState;
+  readonly #env: AgentEnv;
+  #active = false;
+
+  constructor(ctx: DurableState, env: AgentEnv) {
+    this.#ctx = ctx;
+    this.#env = env;
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS mission_events (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      at TEXT NOT NULL,
+      digest TEXT NOT NULL,
+      previous_digest TEXT
+    )`);
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/events") {
+      const after = Math.max(0, Number(url.searchParams.get("after") || 0));
+      const rows = this.#ctx.storage.sql.exec<EventRow>("SELECT * FROM mission_events WHERE seq > ? ORDER BY seq ASC LIMIT 500", after).toArray();
+      return Response.json(rows.map(row => ({ ...row, payload: JSON.parse(row.payload) })), { headers: { "cache-control":"no-store" } });
+    }
+    if (request.method === "GET" && url.pathname === "/state") {
+      const state = await this.#ctx.storage.get<Record<string, unknown>>("agent:mission-state");
+      return Response.json(state || { status:"idle" }, { headers: { "cache-control":"no-store" } });
+    }
+    if (request.method === "POST" && url.pathname === "/turn") return this.#turn(request);
+    return Response.json({ error:"NOT_FOUND" }, { status:404 });
+  }
+
+  async #append(kind: string, payload: Record<string, unknown>): Promise<MissionEvent> {
+    const previous = this.#ctx.storage.sql.exec<EventRow>("SELECT seq,digest FROM mission_events ORDER BY seq DESC LIMIT 1").one();
+    const event = await createJournalEvent({
+      id:uuid(), missionId:String(payload.missionId || "conversation"), seq:(previous?.seq || 0)+1,
+      kind:kind as MissionEvent["kind"], payload, previousDigest:previous?.digest || null
+    });
+    this.#ctx.storage.sql.exec(
+      "INSERT INTO mission_events (id,kind,payload,at,digest,previous_digest) VALUES (?,?,?,?,?,?)",
+      event.id, event.kind, JSON.stringify(event.payload), event.at, event.digest, event.previousDigest
+    );
+    return event;
+  }
+
+  #turn(request: Request): Response {
+    if (this.#active) return Response.json({ error:"MISSION_ALREADY_RUNNING" }, { status:409 });
+    const stream = new ReadableStream<Uint8Array>({
+      start: controller => {
+        const encoder = new TextEncoder();
+        const push = (event: MissionEvent) => {
+          try { controller.enqueue(encoder.encode(`id: ${event.seq}\nevent: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`)); } catch { /* disconnected subscriber; journal remains durable */ }
+        };
+        this.#active = true;
+        void this.#run(request, push).catch(async error => {
+          const event = await this.#append("mission.error", { code:safeCode(error) });
+          push(event);
+        }).finally(() => {
+          this.#active = false;
+          try { controller.close(); } catch { /* client disconnected */ }
+        });
+      }
+    });
+    return new Response(stream, { headers:{
+      "content-type":"text/event-stream; charset=utf-8",
+      "cache-control":"no-cache, no-store, no-transform",
+      "x-accel-buffering":"no"
+    }});
+  }
+
+  async #run(request: Request, push: (event: MissionEvent) => void): Promise<void> {
+    const body = await request.json() as Partial<TurnBody>;
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    const conversationId = typeof body.conversationId === "string" ? body.conversationId : "";
+    const turnId = typeof body.turnId === "string" ? body.turnId : "";
+    if (!text || text.length > 12_000 || !/^[A-Za-z0-9_-]{8,100}$/.test(conversationId) || !/^[A-Za-z0-9_-]{8,100}$/.test(turnId)) {
+      throw new Error("TURN_INPUT_INVALID");
+    }
+    const turnKey = "agent:turn:" + turnId;
+    const existing = await this.#ctx.storage.get<{ status:string; firstSeq:number }>(turnKey);
+    if (existing) throw new Error(existing.status === "running" ? "TURN_ALREADY_RUNNING" : "TURN_ALREADY_RECORDED");
+    const missionId = uuid();
+    const ownerId = "owner";
+    const state = { id:missionId, conversationId, ownerId, goal:text, status:"running" as MissionStatus, revision:1, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
+    await this.#ctx.storage.put("agent:mission-state", state);
+    const first = await this.#append("mission.started", { missionId, turnId, goal:text.slice(0,600), status:"running" });
+    await this.#ctx.storage.put(turnKey, { status:"running", firstSeq:first.seq });
+    push(first);
+    const emit = async (kind:string, payload:Record<string,unknown>) => {
+      const event = await this.#append(kind, { ...payload, missionId, turnId });
+      push(event);
+    };
+    const history = await this.#ctx.storage.get<ModelMessage[]>("agent:history") || [];
+    try {
+      const result = await runAgentTurn({
+        ownerText:text, history, apiKey:this.#env.XAI_API_KEY,
+        model:this.#env.XAI_MODEL || this.#env.AGENT_MODEL || "grok-4.1",
+        browserBinding:this.#env.BROWSER, storage:this.#ctx.storage, emit,
+        maxTurns:Math.min(12,Math.max(1,Number(this.#env.AGENT_MAX_TURNS)||8)),
+        maxActions:Math.min(24,Math.max(1,Number(this.#env.AGENT_MAX_ACTIONS)||18))
+      });
+      const nextHistory = [...result.messages, { role:"assistant", content:result.answer } as ModelMessage].slice(-30);
+      await this.#ctx.storage.put("agent:history", nextHistory);
+      const status: MissionStatus = result.status === "waiting_owner" ? "waiting_owner" : result.status === "unknown" ? "unknown" : "completed";
+      await this.#ctx.storage.put("agent:mission-state", { ...state, status, updatedAt:new Date().toISOString() });
+      await emit("assistant.message", { text:result.answer, status });
+      await emit("mission.finished", { status, verified:false, note:status === "completed" ? "Conversation turn finished; goal verification is separate." : "Execution is not verified." });
+      await this.#ctx.storage.put(turnKey, { status:"done", firstSeq:first.seq });
+    } catch (error) {
+      const code = safeCode(error);
+      const status: MissionStatus = code.includes("UNKNOWN") ? "unknown" : "failed";
+      await this.#ctx.storage.put("agent:mission-state", { ...state, status, updatedAt:new Date().toISOString() });
+      await emit("mission.error", { code, status });
+      await this.#ctx.storage.put(turnKey, { status:"failed", firstSeq:first.seq });
+    }
+  }
+}
