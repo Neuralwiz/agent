@@ -126,3 +126,7 @@
 @media(prefers-reduced-motion:reduce){
   .chat-scroll{scroll-behavior:auto}
 }
+
+.dock-tool:disabled{opacity:.35;cursor:not-allowed}
+.bottom-toolbar button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:899px){.chat-dock.is-closed{height:60px}}
