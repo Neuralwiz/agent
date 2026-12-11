@@ -4,17 +4,18 @@ export interface ToolReceipt {
   status: "ok" | "failed";
   url?: string;
   pageText?: string;
+  sources?: Array<{ url:string; text?:string }>;
 }
 
 type ClaimRule = { category:string; pattern:RegExp; tools:string[] };
 
 const RULES: ClaimRule[] = [
   { category:"browser_open", pattern:/\b(?:i (?:have )?(?:opened|visited|navigated to|went to|accessed)|jag (?:har )?(?:öppnat|öppnade|besökt|besökte|gått till|gick till|navigerat till|navigerade till))\b/i, tools:["browser_open"] },
-  { category:"browser_read", pattern:/\b(?:i (?:have )?(?:read|reviewed|inspected|examined|checked)|jag (?:har )?(?:läst|läste|granskat|granskade|undersökt|inspekterat|inspekterade|kollat|kollade|kontrollerat|kontrollerade))\b/i, tools:["browser_open","browser_observe","browser_click","browser_scroll","browser_back","browser_fill"] },
+  { category:"browser_read", pattern:/\b(?:i (?:have )?(?:read|reviewed|inspected|examined|checked)|jag (?:har )?(?:läst|läste|granskat|granskade|undersökt|inspekterat|inspekterade|kollat|kollade|kontrollerat|kontrollerade))\b/i, tools:["browser_open","browser_observe","browser_click","browser_scroll","browser_back","browser_fill","web_read"] },
   { category:"browser_click", pattern:/\b(?:i (?:have )?clicked|jag (?:har )?(?:klickat|klickade))\b/i, tools:["browser_click"] },
   { category:"browser_fill", pattern:/\b(?:i (?:have )?(?:filled|entered|typed)|jag (?:har )?(?:fyllt i|fyllde i|skrivit in|skrev in|angett|angav))\b/i, tools:["browser_fill"] },
-  { category:"browser_findings", pattern:/\b(?:i found|i identified|jag hittade|jag identifierade|the page shows|sidan visar)\b/i, tools:["browser_open","browser_observe","browser_click","browser_fill"] },
-  { category:"web_search", pattern:/\b(?:i (?:have )?searched|i googled|jag (?:har )?(?:sökt|sökte)|jag googlade)\b/i, tools:["web_search"] },
+  { category:"browser_findings", pattern:/\b(?:i found|i identified|jag hittade|jag identifierade|the page shows|sidan visar)\b/i, tools:["browser_open","browser_observe","browser_click","browser_fill","search_web","web_read"] },
+  { category:"web_search", pattern:/\b(?:i (?:have )?searched|i googled|jag (?:har )?(?:sökt|sökte)|jag googlade)\b/i, tools:["search_web"] },
   { category:"verification", pattern:/\b(?:i (?:have )?(?:verified|confirmed|tested|proved)|jag (?:har )?(?:verifierat|verifierade|bekräftat|bekräftade|testat|testade|bevisat|bevisade))\b/i, tools:["mission_verify"] },
   { category:"identity_action", pattern:/\b(?:i (?:have )?(?:logged in|signed in|authenticated)|jag (?:har )?(?:loggat in|loggade in|autentiserat mig))\b/i, tools:[] },
   { category:"mutation", pattern:/\b(?:i (?:have )?(?:changed|updated|saved|edited|fixed|repaired|modified)|jag (?:har )?(?:ändrat|ändrade|uppdaterat|uppdaterade|sparat|sparade|redigerat|redigerade|fixat|fixade|reparerat|reparerade))\b/i, tools:["workspace_write"] },
@@ -33,9 +34,11 @@ function normalizeUrl(value:string): string {
   } catch { return ""; }
 }
 function quoteReceipt(quote:string, receipts:ToolReceipt[]): ToolReceipt | undefined {
-  const needle = quote.replace(/\s+/g," ").trim().toLocaleLowerCase();
-  return receipts.find(receipt => receipt.status === "ok" && typeof receipt.pageText === "string" &&
-    receipt.pageText.replace(/\s+/g," ").toLocaleLowerCase().includes(needle));
+  const needle = quote.replace(/\\s+/g," ").trim().toLocaleLowerCase();
+  return receipts.find(receipt => receipt.status === "ok" && (
+    (typeof receipt.pageText === "string" && receipt.pageText.replace(/\\s+/g," ").toLocaleLowerCase().includes(needle)) ||
+    (receipt.sources || []).some(source => typeof source.text === "string" && source.text.replace(/\\s+/g," ").toLocaleLowerCase().includes(needle))
+  ));
 }
 
 /** Validates action claims, receipt references, source URLs and direct quotations against this turn only. */
@@ -76,7 +79,10 @@ export function validateAnswer(answer: string, receipts: ToolReceipt[]): { answe
 
     const urls = [...sentence.matchAll(/https?:\/\/[^\s"'<>|]+/g)].map(match=>match[0]);
     for (const url of urls) {
-      const source = receipts.find(receipt=>receipt.status==="ok"&&normalizeUrl(receipt.url||"")===normalizeUrl(url));
+      const source = receipts.find(receipt=>receipt.status==="ok"&&(
+        normalizeUrl(receipt.url||"")===normalizeUrl(url) ||
+        (receipt.sources || []).some(item=>normalizeUrl(item.url)===normalizeUrl(url))
+      ));
       if (!source) bad.push("uncited_url");
       else if (citedIds.length && !cited.some(receipt=>receipt.id===source.id)) bad.push("url_ref_mismatch");
       else if (!citedIds.length) autoRefs.add(source.id);
@@ -85,7 +91,11 @@ export function validateAnswer(answer: string, receipts: ToolReceipt[]): { answe
     const countMatch = /\b(?:i|we|jag|vi)\s+(?:have\s+|har\s+)?(?:opened|visited|read|inspected|läst|läste|öppnat|öppnade|besökt|besökte)\s+(one|two|three|four|five|six|seven|eight|nine|ten|en|ett|två|tre|fyra|fem|sex|sju|åtta|nio|tio|\d+)\s+(?:pages?|sites?|websites?|sidor|webbplatser)\b/i.exec(sentence);
     if (countMatch) {
       const claimed = /^\d+$/.test(countMatch[1]) ? Number(countMatch[1]) : NUMBER_WORDS[countMatch[1].toLowerCase()];
-      const observed = new Set(receipts.filter(receipt=>receipt.status==="ok"&&receipt.url).map(receipt=>normalizeUrl(receipt.url!))).size;
+      const observedUrls = receipts.filter(receipt=>receipt.status==="ok").flatMap(receipt=>[
+        ...(receipt.url ? [receipt.url] : []),
+        ...(receipt.sources || []).map(source=>source.url)
+      ]);
+      const observed = new Set(observedUrls.map(normalizeUrl).filter(Boolean)).size;
       if (claimed > observed) bad.push("count_mismatch");
     }
 
