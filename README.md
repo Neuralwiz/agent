@@ -68,17 +68,16 @@ npm run build
 npm run dev
 ```
 
-Configure server-side secrets before enabling model-backed turns:
+Configure the two Agent-owned server secrets before enabling model-backed turns:
 
 ```bash
-npx wrangler secret put XAI_API_KEY
 npx wrangler secret put AGENT_OWNER_TOKEN
 npx wrangler secret put AGENT_JOURNAL_KEY
 # Generate a strong 32-byte value locally with Node 24:
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
-# Optional override if the model name differs in your xAI account:
-npx wrangler secret put XAI_MODEL
 ```
+
+Agent does not store an xAI key. Production model calls use the private NyaNinja service binding, which reads the existing NyaNinja `XAI_API_KEY` server-side. Do not copy that key into Agent or the frontend.
 
 Do not treat the first slice as release-ready until typecheck, tests, production build, and a real Browser Run end-to-end task have all passed. The browser integration requires the Cloudflare Browser Run binding and an account with Browser Run enabled. Never put API tokens in frontend code or commit secrets. The journal signing key must be at least 32 characters and is used to authenticate the append-only event chain. The owner token is a single-owner bootstrap credential; it is not a multi-user authentication system. For local development, copy `.dev.vars.example` to `.dev.vars` and fill the values locally.
 
