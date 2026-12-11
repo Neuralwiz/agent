@@ -361,3 +361,23 @@ button { font: inherit; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Quiet proof line: the reviewer is visible without turning the chat into a dashboard. */
+.message-review {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:10px;
+  color:#858585;
+  font-size:10px;
+  line-height:1.45;
+  letter-spacing:.01em;
+}
+.message-review svg { flex:0 0 auto; color:#aaa; }
+.message-review > span:nth-child(2) { color:#aaa; font-weight:550; }
+.message-review-summary { flex-basis:100%; padding-left:18px; color:#777; }
+@media (max-width:480px) {
+  .page-context { padding:9px 0 11px; border-radius:0; }
+}
