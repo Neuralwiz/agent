@@ -1,1 +1,240 @@
-PLACEHOLDER
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { ArrowUp, Plus, Square, Copy, Check } from "lucide-react";
+
+type Message = { id: string; role: "user" | "assistant"; text: string; status?: string };
+type Activity = { id: string; label: string; detail?: string };
+type AgentEvent = { seq: number; kind: string; payload: Record<string, unknown> };
+
+const id = () => crypto.randomUUID().replace(/-/g, "");
+const conversation = () => {
+  const key = "agent.conversation.v1";
+  let value = sessionStorage.getItem(key);
+  if (!value) { value = id(); sessionStorage.setItem(key, value); }
+  return value;
+};
+
+function renderMarkdown(text: string) {
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return escaped
+    .replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    .replace(/^[-*] (.+)$/gm, "<li>$1</li>")
+    .replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>")
+    .replace(/\n/g, "<br />");
+}
+
+export default function App() {
+  const [conversationId, setConversationId] = useState(conversation);
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [copied, setCopied] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/events?conversation=" + encodeURIComponent(conversationId))
+      .then(async response => {
+        if (!response.ok) return;
+        const events = await response.json() as AgentEvent[];
+        if (!active) return;
+        const restored: Message[] = [];
+        for (const event of events) {
+          const payload = event.payload || {};
+          if (event.kind === "mission.started" && typeof payload.goal === "string") {
+            restored.push({ id: event.seq + "-user", role: "user", text: String(payload.goal) });
+          } else if (event.kind === "assistant.message" && typeof payload.text === "string") {
+            restored.push({ id: event.seq + "-assistant", role: "assistant", text: String(payload.text), status: String(payload.status || "completed") });
+          }
+        }
+        setMessages(restored.slice(-80));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [conversationId]);
+
+  const handleEvent = (event: AgentEvent) => {
+    const payload = event.payload || {};
+    if (event.kind === "activity") {
+      setActivities(previous => [...previous, { id: id(), label: String(payload.label || "Working"), detail: payload.detail ? String(payload.detail) : undefined }].slice(-8));
+    } else if (event.kind === "assistant.message") {
+      setMessages(previous => [...previous, { id: id(), role: "assistant", text: String(payload.text || ""), status: String(payload.status || "completed") }]);
+      setActivities([]);
+    } else if (event.kind === "mission.finished") {
+      if (payload.status === "cancelled") {
+        setMessages(previous => [...previous, { id: id(), role: "assistant", text: "Stopped.", status: "cancelled" }]);
+        setActivities([]);
+      }
+    } else if (event.kind === "mission.error") {
+      setNotice(String(payload.code || "Something went wrong"));
+    }
+    requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }));
+  };
+
+  const send = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const text = draft.trim();
+    if (!text || busy) return;
+    setDraft("");
+    setMessages(previous => [...previous, { id: id(), role: "user", text }]);
+    setActivities([{ id: id(), label: "Thinking" }]);
+    setNotice("");
+    setBusy(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const response = await fetch("/api/turn", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text, conversationId, turnId: id() }),
+        signal: controller.signal
+      });
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({ error: "REQUEST_FAILED" }));
+        throw new Error(String(data.error || "REQUEST_FAILED"));
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+        for (const frame of frames) {
+          const dataLine = frame.split("\n").find(line => line.startsWith("data: "));
+          if (!dataLine) continue;
+          try { handleEvent(JSON.parse(dataLine.slice(6)) as AgentEvent); } catch { /* ignore */ }
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        setNotice(error instanceof Error ? error.message : "Something went wrong");
+      }
+    } finally {
+      setBusy(false);
+      abortRef.current = null;
+      setActivities([]);
+    }
+  };
+
+  const newConversation = () => {
+    const next = id();
+    sessionStorage.setItem("agent.conversation.v1", next);
+    setConversationId(next);
+    setMessages([]);
+    setActivities([]);
+    setNotice("");
+  };
+
+  const stop = async () => {
+    try {
+      const response = await fetch("/api/cancel?conversation=" + encodeURIComponent(conversationId), { method: "POST" });
+      if (!response.ok) abortRef.current?.abort();
+    } catch { abortRef.current?.abort(); }
+  };
+
+  const copyMessage = async (msgId: string, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(msgId);
+    setTimeout(() => setCopied(null), 1400);
+  };
+
+  const suggestions = [
+    "What is the latest on Cloudflare Workers?",
+    "Compare two public APIs for me",
+    "Summarize a page I give you"
+  ];
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div className="brand">Agent</div>
+        <button className="icon-btn" onClick={newConversation} aria-label="New conversation">
+          <Plus size={18} strokeWidth={1.6} />
+        </button>
+      </header>
+
+      <main className="thread">
+        {messages.length === 0 && !busy && (
+          <div className="empty">
+            <div className="empty-mark">✦</div>
+            <h1>What should I do?</h1>
+            <p>Research, browse, or run commands.<br />I only report what I can verify.</p>
+            <div className="suggestions">
+              {suggestions.map(s => (
+                <button key={s} className="suggestion" onClick={() => { setDraft(s); composerRef.current?.focus(); }}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {messages.map(message => (
+          <div key={message.id} className={"msg " + message.role}>
+            <div className="bubble-wrap">
+              {message.role === "assistant" ? (
+                <div className="bubble" dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }} />
+              ) : (
+                <div className="bubble">{message.text}</div>
+              )}
+              {message.role === "assistant" && message.text && (
+                <button className="copy" onClick={() => copyMessage(message.id, message.text)} aria-label="Copy">
+                  {copied === message.id ? <Check size={13} /> : <Copy size={13} />}
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {activities.length > 0 && (
+          <div className="run">
+            {activities.map((a, i) => (
+              <div key={a.id} className={"run-step" + (i === activities.length - 1 ? " current" : "")}>
+                <span className="run-dot" />
+                <span className="run-text">{a.label}{a.detail ? " · " + a.detail : ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {notice && <div className="notice">{notice}</div>}
+        <div ref={endRef} />
+      </main>
+
+      <footer className="composer">
+        <form onSubmit={send}>
+          <textarea
+            ref={composerRef}
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            placeholder="Message Agent…"
+            rows={1}
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+          />
+          {busy ? (
+            <button type="button" className="send" onClick={stop} aria-label="Stop">
+              <Square size={15} strokeWidth={2} />
+            </button>
+          ) : (
+            <button type="submit" className="send" disabled={!draft.trim()} aria-label="Send">
+              <ArrowUp size={17} strokeWidth={2} />
+            </button>
+          )}
+        </form>
+      </footer>
+    </div>
+  );
+}
