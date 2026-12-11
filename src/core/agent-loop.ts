@@ -67,7 +67,7 @@ export async function runAgentTurn(input: {
       guardRepeatedAction("open:"+string(args.url));
       const result = await browser.open(string(args.url));
       await input.emit("activity", { label: "Opened a public page", detail: new URL(result.observation.url).hostname });
-      if (result.liveViewUrl) await input.emit("browser.state", { phase:"live", liveViewUrl:result.liveViewUrl, expiresInSeconds:60 });
+      if (result.liveViewUrl) await input.emit("browser.liveview", { url:result.liveViewUrl, expiresInSeconds:60 });\n      await input.emit("browser.state", { phase:"live", liveViewAvailable:Boolean(result.liveViewUrl) });
       return addObservation(result.observation);
     }
   });
