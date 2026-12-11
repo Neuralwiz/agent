@@ -1,0 +1,220 @@
+import type { BrowserObservation, BrowserRunBinding } from "./contracts";
+import { assertHostAllowed, assertReadOnlyAction, normalizePublicUrl, sanitizeUntrustedText } from "./security";
+
+type SocketResponse = Response & { webSocket?: WebSocket };
+type CdpMessage = { id?: number; result?: unknown; error?: { message?: string } };
+
+export interface BrowserSessionStore {
+  get(key: string): Promise<unknown>;
+  put(key: string, value: unknown): Promise<void>;
+}
+export interface BrowserRunOptions {
+  binding: BrowserRunBinding;
+  storage: BrowserSessionStore;
+  allowedHosts: string[];
+  ownerGoal: string;
+  onSession?(id: string): Promise<void>;
+}
+
+const SESSION_KEY = "agent:browser-session:v1";
+const OBSERVE_SCRIPT = `(() => {
+  const visible = (e) => { const r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width>1 && r.height>1 && s.display!=="none" && s.visibility!=="hidden"; };
+  const clean = (s) => String(s||"").replace(/\\s+/g," ").trim().slice(0,120);
+  const controls = [...document.querySelectorAll("button,a,input,textarea,select,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=combobox],[role=textbox]")].filter(visible).slice(0,80).map((e) => {
+    const type=(e.getAttribute("type")||"").toLowerCase();
+    const name=clean(e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.innerText||e.getAttribute("title")||e.getAttribute("name"));
+    if (!name || /password|passcode|token|secret|api.?key|otp|bank.?id|card|cvv|cvc/i.test(name+" "+type) || type==="password" || type==="hidden") return null;
+    const tag=e.tagName.toLowerCase(), role=tag==="a"||e.getAttribute("role")==="link"?"link":tag==="input"||tag==="textarea"||tag==="select"||["textbox","combobox"].includes(e.getAttribute("role"))?"field":"button";
+    return {role,name,enabled:!e.disabled,visible:true};
+  }).filter(Boolean);
+  return {url:location.href,title:document.title,text:(document.body?.innerText||"").slice(0,6500),controls};
+})()`;
+
+export class BrowserRunClient {
+  readonly #binding: BrowserRunBinding;
+  readonly #storage: BrowserSessionStore;
+  readonly #allowedHosts: string[];
+  readonly #ownerGoal: string;
+  readonly #onSession?: (id: string) => Promise<void>;
+  #nextId = 0;
+
+  constructor(options: BrowserRunOptions) {
+    this.#binding = options.binding;
+    this.#storage = options.storage;
+    this.#allowedHosts = options.allowedHosts;
+    this.#ownerGoal = options.ownerGoal;
+    this.#onSession = options.onSession;
+  }
+
+  async #sessionId(): Promise<string | null> {
+    const value = await this.#storage.get(SESSION_KEY);
+    return typeof value === "string" && value.length < 200 ? value : null;
+  }
+
+  async #connect<T>(sessionId: string, operation: (socket: WebSocket) => Promise<T>): Promise<T> {
+    const connection = await this.#binding.connectSession(sessionId);
+    const response = await connection.webSocket.fetch("https://browser-binding.invalid", { headers: { Upgrade: "websocket" } }) as SocketResponse;
+    if (!response.webSocket) throw new Error("BROWSER_CDP_SOCKET_UNAVAILABLE");
+    const socket = response.webSocket;
+    socket.accept();
+    try { return await operation(socket); }
+    finally { try { socket.close(1000, "command complete"); } catch { /* already closed */ } }
+  }
+
+  async #command<T>(socket: WebSocket, method: string, params: Record<string, unknown> = {}): Promise<T> {
+    const id = ++this.#nextId;
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => { cleanup(); reject(new Error("BROWSER_CDP_TIMEOUT")); }, 12_000);
+      const cleanup = () => { clearTimeout(timer); socket.removeEventListener("message", onMessage); socket.removeEventListener("close", onClose); };
+      const onClose = () => { cleanup(); reject(new Error("BROWSER_CDP_DISCONNECTED")); };
+      const onMessage = (event: MessageEvent) => {
+        let message: CdpMessage;
+        try { message = JSON.parse(String(event.data)) as CdpMessage; } catch { return; }
+        if (message.id !== id) return;
+        cleanup();
+        if (message.error) reject(new Error("BROWSER_CDP_COMMAND_FAILED"));
+        else resolve(message.result as T);
+      };
+      socket.addEventListener("message", onMessage);
+      socket.addEventListener("close", onClose);
+      try { socket.send(JSON.stringify({ id, method, params })); }
+      catch { cleanup(); reject(new Error("BROWSER_CDP_SEND_FAILED")); }
+    });
+  }
+
+  async #evaluate<T>(socket: WebSocket, expression: string): Promise<T> {
+    const response = await this.#command<{ result?: { value?: T; exceptionDetails?: unknown } }>(socket, "Runtime.evaluate", {
+      expression, returnByValue: true, awaitPromise: true, userGesture: false
+    });
+    if (response?.exceptionDetails) throw new Error("BROWSER_PAGE_EVALUATION_FAILED");
+    return response?.result?.value as T;
+  }
+
+  async open(rawUrl: string): Promise<{ observation: BrowserObservation; liveViewUrl: string | null }> {
+    const url = normalizePublicUrl(rawUrl);
+    assertHostAllowed(url, this.#allowedHosts);
+    let sessionId = await this.#sessionId();
+    if (!sessionId) {
+      // Persist the provider ID immediately. If the response is ambiguous, never blindly create a second session.
+      const created = await this.#binding.acquire({
+        keepAlive: 120_000,
+        targets: true,
+        guardrails: { allowedDomains: this.#allowedHosts }
+      });
+      if (!created?.sessionId) throw new Error("BROWSER_SESSION_ID_MISSING");
+      sessionId = created.sessionId;
+      await this.#storage.put(SESSION_KEY, sessionId);
+      await this.#onSession?.(sessionId);
+    }
+    await this.#connect(sessionId, async socket => {
+      await this.#command(socket, "Page.enable");
+      await this.#command(socket, "Runtime.enable");
+      await this.#command(socket, "Page.navigate", { url: url.href });
+    });
+    const observation = await this.observe();
+    let liveViewUrl: string | null = null;
+    try {
+      const targets = await this.#binding.devtools.listTargets(sessionId, { liveViewUrlExpiresInMs: 60_000 });
+      const target = targets.find(item => item.type === "page");
+      if (target) {
+        const view = await this.#binding.getLiveView(sessionId, { targetId: target.id, mode: "tab", expiresInMs: 60_000 });
+        liveViewUrl = view.devtoolsFrontendUrl || null;
+      }
+    } catch { /* Live View is optional; the browser task remains real. */ }
+    return { observation, liveViewUrl };
+  }
+
+  async observe(): Promise<BrowserObservation> {
+    const sessionId = await this.#sessionId();
+    if (!sessionId) throw new Error("BROWSER_SESSION_NOT_STARTED");
+    const raw = await this.#connect(sessionId, socket => this.#evaluate<{
+      url: string; title: string; text: string;
+      controls: BrowserObservation["controls"];
+    }>(socket, OBSERVE_SCRIPT));
+    const url = normalizePublicUrl(raw.url);
+    assertHostAllowed(url, this.#allowedHosts);
+    return {
+      url: url.origin + url.pathname,
+      title: sanitizeUntrustedText(raw.title, 180),
+      text: sanitizeUntrustedText(raw.text, 6500),
+      controls: Array.isArray(raw.controls) ? raw.controls.slice(0, 80).map(item => ({
+        role: item.role, name: sanitizeUntrustedText(item.name, 120), enabled: item.enabled === true, visible: item.visible === true
+      })) : [],
+      observedAt: new Date().toISOString()
+    };
+  }
+
+  async click(label: string): Promise<BrowserObservation> {
+    assertReadOnlyAction(label, "click");
+    if (!label.trim() || label.length > 120) throw new Error("BROWSER_TARGET_LABEL_INVALID");
+    const sessionId = await this.#sessionId();
+    if (!sessionId) throw new Error("BROWSER_SESSION_NOT_STARTED");
+    const script = `(() => {
+      const wanted=${JSON.stringify(label.trim().toLocaleLowerCase())};
+      const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.display!=="none"&&s.visibility!=="hidden"};
+      const norm=s=>String(s||"").replace(/\\s+/g," ").trim().toLocaleLowerCase();
+      const nodes=[...document.querySelectorAll("button,a,[role=button],[role=link],[role=tab],summary")].filter(visible);
+      const node=nodes.find(e=>norm(e.innerText||e.getAttribute("aria-label")||e.getAttribute("title"))===wanted);
+      if(!node||node.disabled)return {ok:false,reason:"TARGET_NOT_FOUND"};
+      const href=node.href||null;
+      node.click();
+      return {ok:true,href};
+    })()`;
+    const result = await this.#connect(sessionId, socket => this.#evaluate<{ok:boolean;reason?:string;href?:string|null}>(socket, script));
+    if (!result?.ok) throw new Error(result?.reason || "BROWSER_CLICK_NOT_PERFORMED");
+    if (result.href) {
+      const target = normalizePublicUrl(result.href);
+      assertHostAllowed(target, this.#allowedHosts);
+    }
+    return this.observe();
+  }
+
+  async fill(field: string, value: string): Promise<BrowserObservation> {
+    if (!field.trim() || field.length > 100 || !value || value.length > 500) throw new Error("BROWSER_FILL_ARGUMENT_INVALID");
+    if (/password|passcode|secret|token|api.?key|otp|bank.?id|card|cvv|cvc/i.test(field)) throw new Error("BROWSER_SENSITIVE_FIELD_BLOCKED");
+    const owner = this.#ownerGoal.toLocaleLowerCase();
+    if (!owner.includes(field.toLocaleLowerCase()) || !owner.includes(value.toLocaleLowerCase())) throw new Error("BROWSER_FILL_NOT_EXPLICITLY_AUTHORED");
+    const sessionId = await this.#sessionId();
+    if (!sessionId) throw new Error("BROWSER_SESSION_NOT_STARTED");
+    const script = `(() => {
+      const wanted=${JSON.stringify(field.trim().toLocaleLowerCase())}, value=${JSON.stringify(value)};
+      const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.display!=="none"&&s.visibility!=="hidden"};
+      const norm=s=>String(s||"").replace(/\\s+/g," ").trim().toLocaleLowerCase();
+      const fields=[...document.querySelectorAll("input:not([type=password]):not([type=hidden]):not([type=file]),textarea")].filter(visible);
+      const el=fields.find(e=>[e.name,e.id,e.placeholder,e.getAttribute("aria-label"),...(e.labels||[]).map(l=>l.innerText)].some(x=>norm(x)===wanted));
+      if(!el||el.disabled||el.readOnly)return {ok:false};
+      const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value")?.set;
+      setter?.call(el,value); el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true}));
+      return {ok:true};
+    })()`;
+    const result = await this.#connect(sessionId, socket => this.#evaluate<{ok:boolean}>(socket, script));
+    if (!result?.ok) throw new Error("BROWSER_FIELD_NOT_FOUND_OR_NOT_EDITABLE");
+    return this.observe();
+  }
+
+  async scroll(direction: "up" | "down"): Promise<BrowserObservation> {
+    const sessionId = await this.#sessionId();
+    if (!sessionId) throw new Error("BROWSER_SESSION_NOT_STARTED");
+    await this.#connect(sessionId, socket => this.#command(socket, "Runtime.evaluate", {
+      expression: `window.scrollBy({top:${direction === "down" ? 640 : -640},behavior:"instant"})`
+    }));
+    return this.observe();
+  }
+
+  async back(): Promise<BrowserObservation> {
+    const sessionId = await this.#sessionId();
+    if (!sessionId) throw new Error("BROWSER_SESSION_NOT_STARTED");
+    await this.#connect(sessionId, async socket => {
+      const history = await this.#command<{currentIndex:number;entries:Array<{id:number}>}>(socket, "Page.getNavigationHistory");
+      if (history.currentIndex > 0) await this.#command(socket, "Page.navigateToHistoryEntry", { entryId: history.entries[history.currentIndex - 1].id });
+    });
+    return this.observe();
+  }
+
+  async close(): Promise<void> {
+    const sessionId = await this.#sessionId();
+    if (!sessionId) return;
+    await this.#binding.closeSession(sessionId);
+    await this.#storage.put(SESSION_KEY, null);
+  }
+}
