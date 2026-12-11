@@ -71,7 +71,7 @@ export async function runAgentTurn(input: {
     const changed = fingerprint !== lastFingerprint;
     stagnationCount = changed ? 0 : stagnationCount + 1;
     lastFingerprint = fingerprint;
-    await input.emit("browser.state", { phase:"observed", url:observation.url, title:observation.title, controls:observation.controls.length, stateChanged:changed, stagnationCount });
+    await input.emit("browser.state", { phase:"observed", url:observation.url, title:observation.title, excerpt:observation.text.slice(0,1800), controls:observation.controls.filter(control => control.visible && control.enabled).slice(0,5).map(control => control.name), stateChanged:changed, stagnationCount });
     await input.emit("evidence.recorded", { kind:"observation", status:"passed", summary:"A fresh page snapshot was captured.", references:[{kind:"url",id:observation.url}] });
     return { url:observation.url, title:observation.title, pageText:observation.text, controls:observation.controls, scrollY:observation.scrollY, scrollHeight:observation.scrollHeight, progress:{stateChanged:changed,stagnationCount}, observedAt:observation.observedAt };
   };
