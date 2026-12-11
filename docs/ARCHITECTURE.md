@@ -10,7 +10,7 @@ The UI is a subscriber. It sends an owner-authored turn and renders durable even
 
 ### Worker
 
-The Worker is the authenticated public boundary. It validates the owner token, validates conversation identity, and routes requests to one Durable Object per owner/conversation pair. It does not own mission state.
+The Worker is the authenticated public boundary. Before any API route is reached, it verifies the Cloudflare Access JWT signature against the configured team JWKS and enforces the exact issuer, application audience, and expiry. It then validates conversation identity and routes requests to one Durable Object per conversation. It does not own mission state.
 
 ### AgentSession Durable Object
 
@@ -80,7 +80,7 @@ Implemented in this first slice:
 - action and turn budgets.
 
 Not yet implemented:
-- production identity/OAuth or Cloudflare Access JWT validation;
+- cross-session user accounts, roles, and billing beyond the single configured Cloudflare Access application;
 - broad multi-domain research search;
 - cross-session user accounts and billing;
 - durable run lease takeover across a DO restart;
