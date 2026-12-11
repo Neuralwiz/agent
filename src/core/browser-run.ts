@@ -152,7 +152,7 @@ export class BrowserRunClient {
       const targets = await this.#binding.devtools.listTargets(sessionId, { liveViewUrlExpiresInMs: 60_000 });
       const target = targets.find(item => item.type === "page");
       if (target) {
-        const view = await this.#binding.getLiveView(sessionId, { targetId: target.id, mode: "tab", expiresInMs: 60_000 });
+        const view = await this.#binding.getLiveView(sessionId, { targetId: target.id, mode: "devtools" });
         liveViewUrl = view.devtoolsFrontendUrl || null;
       }
     } catch { /* Live View is optional; the browser task remains real. */ }
