@@ -98,12 +98,12 @@ export class AgentSession {
       start: async controller => {
         const encoder = new TextEncoder();
         const push = (event: StreamEvent) => {
-          try { controller.enqueue(encoder.encode(`id: ${event.seq}\\nevent: ${event.kind}\\ndata: ${JSON.stringify(event)}\\n\\n`)); } catch { /* disconnected subscriber; journal remains durable */ }
+          try { controller.enqueue(encoder.encode(`id: ${event.seq}\nevent: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`)); } catch { /* disconnected subscriber; journal remains durable */ }
         };
         this.#active = true;
         this.#abortController = abortController;
         const heartbeat = setInterval(() => {
-          try { controller.enqueue(encoder.encode(": keepalive\\n\\n")); } catch { /* disconnected subscriber */ }
+          try { controller.enqueue(encoder.encode(": keepalive\n\n")); } catch { /* disconnected subscriber */ }
         }, 15_000);
         try {
           // Keep the Durable Object request alive for the entire asynchronous turn.
