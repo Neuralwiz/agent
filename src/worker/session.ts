@@ -12,7 +12,7 @@ interface DurableState {
     sql: { exec<T = Record<string, unknown>>(query: string, ...bindings: unknown[]): SqlCursor<T> };
   };
 }
-interface EventRow { seq:number; id:string; kind:string; payload:string; at:string; digest:string; previous_digest:string|null }
+interface EventRow { seq:number; id:string; kind:string; payload:string; at:string; digest:string; signature:string; previous_digest:string|null }
 interface TurnBody { text:string; conversationId:string; turnId:string }
 
 const safeCode = (error: unknown) => {
@@ -37,6 +37,7 @@ export class AgentSession {
       payload TEXT NOT NULL,
       at TEXT NOT NULL,
       digest TEXT NOT NULL,
+      signature TEXT NOT NULL,
       previous_digest TEXT
     )`);
     ctx.storage.sql.exec(`CREATE TRIGGER IF NOT EXISTS mission_events_no_update
@@ -50,8 +51,16 @@ export class AgentSession {
     if (request.method === "GET" && url.pathname === "/events") {
       const rawAfter = Number(url.searchParams.get("after") || 0);
       const after = Number.isSafeInteger(rawAfter) && rawAfter >= 0 ? rawAfter : 0;
-      const rows = this.#ctx.storage.sql.exec<EventRow>("SELECT * FROM mission_events WHERE seq > ? ORDER BY seq ASC LIMIT 500", after).toArray();
-      return Response.json(rows.map(row => ({ ...row, payload: JSON.parse(row.payload) })), { headers: { "cache-control":"no-store" } });
+      const count = this.#ctx.storage.sql.exec<{count:number}>("SELECT COUNT(*) AS count FROM mission_events").one()?.count || 0;
+      if (count > 5000) return Response.json({error:"JOURNAL_REVIEW_REQUIRED"},{status:503});
+      const rows = this.#ctx.storage.sql.exec<EventRow>("SELECT * FROM mission_events ORDER BY seq ASC LIMIT 5000").toArray();
+      const events = rows.map(row => {
+        const payload = JSON.parse(row.payload) as Record<string,unknown>;
+        return { id:row.id, missionId:String(payload.missionId || "conversation"), seq:row.seq, kind:row.kind as MissionEvent["kind"], at:row.at, payload, previousDigest:row.previous_digest, digest:row.digest, signature:row.signature };
+      });
+      const { verifyJournal } = await import("../core/journal");
+      if (!await verifyJournal(events,this.#env.AGENT_JOURNAL_KEY)) return Response.json({error:"JOURNAL_INTEGRITY_FAILED"},{status:503});
+      return Response.json(events.filter(event => event.seq > after).slice(0,500), { headers: { "cache-control":"no-store" } });
     }
     if (request.method === "GET" && url.pathname === "/state") {
       const state = await this.#ctx.storage.get<Record<string, unknown>>("agent:mission-state");
@@ -70,11 +79,11 @@ export class AgentSession {
     const previous = this.#ctx.storage.sql.exec<EventRow>("SELECT seq,digest FROM mission_events ORDER BY seq DESC LIMIT 1").one();
     const event = await createJournalEvent({
       id:uuid(), missionId:String(payload.missionId || "conversation"), seq:(previous?.seq || 0)+1,
-      kind:kind as MissionEvent["kind"], payload, previousDigest:previous?.digest || null
+      kind:kind as MissionEvent["kind"], payload, previousDigest:previous?.digest || null, signingKey:this.#env.AGENT_JOURNAL_KEY
     });
     this.#ctx.storage.sql.exec(
-      "INSERT INTO mission_events (id,kind,payload,at,digest,previous_digest) VALUES (?,?,?,?,?,?)",
-      event.id, event.kind, JSON.stringify(event.payload), event.at, event.digest, event.previousDigest
+      "INSERT INTO mission_events (id,kind,payload,at,digest,signature,previous_digest) VALUES (?,?,?,?,?,?,?)",
+      event.id, event.kind, JSON.stringify(event.payload), event.at, event.digest, event.signature, event.previousDigest
     );
     return event;
   }
