@@ -8,34 +8,33 @@ export interface ModelMessage {
 export interface ModelTool { type: "function"; function: { name: string; description: string; parameters: Record<string, unknown> } }
 export interface ModelResponse { message: ModelMessage; finishReason: string }
 
+export interface ModelGateway {
+  completeTurn(input: {
+    model: string;
+    messages: ModelMessage[];
+    tools: ModelTool[];
+  }): Promise<ModelResponse>;
+}
+
 export async function completeTurn(input: {
-  apiKey: string;
+  gateway: ModelGateway;
   model: string;
   messages: ModelMessage[];
   tools: ModelTool[];
   signal?: AbortSignal;
 }): Promise<ModelResponse> {
-  if (!input.apiKey) throw new Error("MODEL_NOT_CONFIGURED");
-  const response = await fetch("https://api.x.ai/v1/chat/completions", {
-    method: "POST",
-    headers: { authorization: `Bearer ${input.apiKey}`, "content-type": "application/json" },
-    signal: input.signal,
-    body: JSON.stringify({
+  if (!input.gateway || typeof input.gateway.completeTurn !== "function") {
+    throw new Error("MODEL_NOT_CONFIGURED");
+  }
+  if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
+  try {
+    return await input.gateway.completeTurn({
       model: input.model,
       messages: input.messages,
-      tools: input.tools,
-      tool_choice: "auto",
-      parallel_tool_calls: false,
-      temperature: 0.2,
-      max_tokens: 1800
-    })
-  });
-  if (!response.ok) {
-    const code = response.status === 401 ? "MODEL_AUTH_FAILED" : response.status === 429 ? "MODEL_RATE_LIMITED" : "MODEL_UPSTREAM_FAILED";
-    throw new Error(code);
+      tools: input.tools
+    });
+  } catch (error) {
+    throw new Error(error instanceof Error && /^[A-Z0-9_:.-]{3,100}$/.test(error.message)
+      ? error.message : "MODEL_UPSTREAM_FAILED");
   }
-  const data = await response.json() as { choices?: Array<{ message?: ModelMessage; finish_reason?: string }> };
-  const choice = data.choices?.[0];
-  if (!choice?.message) throw new Error("MODEL_RESPONSE_EMPTY");
-  return { message: choice.message, finishReason: choice.finish_reason || "unknown" };
 }
