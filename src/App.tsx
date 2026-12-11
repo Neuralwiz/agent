@@ -157,7 +157,7 @@ export default function App() {
       if (!response.ok) abortRef.current?.abort();
     } catch { abortRef.current?.abort(); }
   };
-  const statusLabel = busy ? "Working" : missionStatus === "waiting_owner" ? "Needs you" : missionStatus === "unknown" ? "Review" : missionStatus === "error" || missionStatus === "failed" ? "Issue" : "Ready";
+  const statusLabel = busy ? "Working" : missionStatus === "waiting_owner" ? "Needs you" : missionStatus === "unknown" ? "Review" : missionStatus === "error" || missionStatus === "failed" ? "Issue" : missionStatus === "cancelled" ? "Stopped" : "Ready";
   return <main className="browser-shell">
     <header className="browser-topbar">
       <a className="brand" href="/" aria-label="Agent home"><span className="brand-mark"><Sparkles size={15}/></span><span>agent</span></a>
@@ -186,7 +186,7 @@ export default function App() {
       <button className="dock-grabber" aria-label={chatOpen?"Collapse chat":"Expand chat"} onClick={()=>setChatOpen(value=>!value)}><span/></button>
       <div className="dock-heading">
         <button className="dock-title" onClick={()=>setChatOpen(value=>!value)}><span className="agent-avatar"><Sparkles size={14}/></span><span><strong>Agent</strong><small>{busy?"Working on your request":messages.length?"Your conversation":"Ready when you are"}</small></span><ChevronDown size={15} className="dock-chevron"/></button>
-        <div className="dock-tools">{busy&&<span className="working-pill"><i/> Working</span>}<button className="dock-tool" aria-label="New conversation" onClick={newConversation}><Plus size={16}/></button><button className="dock-tool" aria-label="Close chat" onClick={()=>setChatOpen(false)}><X size={16}/></button></div>
+        <div className="dock-tools">{busy&&<span className="working-pill"><i/> Working</span>}<button className="dock-tool" aria-label="New conversation" disabled={busy} onClick={newConversation}><Plus size={16}/></button>{chatOpen&&<button className="dock-tool" aria-label="Close chat" onClick={()=>setChatOpen(false)}><X size={16}/></button>}</div>
       </div>
       {chatOpen && <>
         <div className="chat-scroll">
@@ -214,7 +214,7 @@ export default function App() {
     </section>
     <nav className="bottom-toolbar" aria-label="Browser controls">
       <button className={chatOpen?"toolbar-active":""} aria-label={chatOpen?"Collapse Agent chat":"Open Agent chat"} onClick={()=>setChatOpen(value=>!value)}><MessageCircle size={18}/><span>Agent</span>{messages.length>0&&<i/>}</button>
-      <button aria-label="New conversation" onClick={newConversation}><Plus size={18}/><span>New chat</span></button>
+      <button aria-label="New conversation" disabled={busy} onClick={newConversation}><Plus size={18}/><span>New chat</span></button>
     </nav>
     {showSettings&&<div className="settings-backdrop" onClick={()=>setShowSettings(false)}><section className="settings-panel" onClick={event=>event.stopPropagation()}>
       <div className="settings-head"><div><span className="settings-kicker">CONNECTION</span><h2>Operator access</h2></div><button className="chrome-icon" onClick={()=>setShowSettings(false)} aria-label="Close settings"><X size={17}/></button></div>
