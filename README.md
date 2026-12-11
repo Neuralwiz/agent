@@ -50,17 +50,9 @@ These are design inputs, not copied implementations. Agent owns fresh contracts 
 
 ## Production deployment
 
-Production deploys run directly from `main` to the Cloudflare Worker `agent` and the custom domain `https://agent.cryptchat.chat`. The repository workflow runs `npm ci`, `npm run build`, then Wrangler deploys the Worker, static assets, Browser binding, and SQLite-backed Durable Object migration.
+Production deploys run from `main` through Cloudflare Workers Builds to the Worker `agent` and custom domain `https://agent.cryptchat.chat`. The Worker uses a private Cloudflare Service Binding to Ninja's `AgentModelGateway`, so the existing Ninja `XAI_API_KEY` stays in Ninja and is never copied into Agent or GitHub.
 
-Add these GitHub Actions repository secrets before the first deployment:
-
-- `CLOUDFLARE_API_TOKEN` — Cloudflare API token with permission to deploy Workers and configure the Worker's bindings.
-- `CLOUDFLARE_ACCOUNT_ID` — the Cloudflare account ID for `cryptchat.chat`.
-- `XAI_API_KEY` — server-side xAI API key.
-- `AGENT_OWNER_TOKEN` — a private random token of at least 32 characters. Use it in Agent's Operator access settings after deployment.
-- `AGENT_JOURNAL_KEY` — a separate private signing key of at least 32 characters.
-
-The workflow writes the three runtime values as Worker secrets during each deploy. Never expose them in Vite variables or commit them. After the first successful deploy, verify `/api/health`, then verify a real authenticated Browser Run before calling the product fully operational.
+Runtime secrets are provisioned directly on the Agent Worker in Cloudflare: `AGENT_OWNER_TOKEN` and `AGENT_JOURNAL_KEY`. Browser Run uses Cloudflare's Browser binding; mission history remains in Agent's own SQLite-backed Durable Object.
 
 ## Development
 
