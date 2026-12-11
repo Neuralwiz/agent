@@ -22,7 +22,7 @@ The Durable Object is the single-writer for one conversation. It owns:
 - append-only, sequence-numbered event journal;
 - idempotency records for turn IDs.
 
-The SQLite event table is append-only. Every event has a monotonically increasing sequence and a SHA-256 digest linked to the preceding event. The digest chain detects payload alteration; it is not a signature and does not prove that the browser observation itself was truthful.
+The SQLite event table is append-only. Every event has a monotonically increasing sequence, a SHA-256 digest linked to the preceding event, and an HMAC-SHA256 signature under the server-only journal key. History is verified before it is returned. The signature authenticates the event record; it does not prove that the browser observation itself was truthful.
 
 ### Operator loop
 
