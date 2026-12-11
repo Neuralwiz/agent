@@ -3,6 +3,7 @@ import type { ModelMessage } from "../core/model";
 import { runAgentTurn } from "../core/agent-loop";
 import { createJournalEvent, verifyJournal } from "../core/journal";
 import { transitionMission } from "../core/mission-state";
+import { compactConversationHistory } from "../core/conversation-history";
 
 interface SqlCursor<T> { toArray(): T[]; one(): T | undefined }
 interface DurableState {
@@ -146,7 +147,7 @@ export class AgentSession {
       const event = await this.#append(kind, { ...payload, missionId, turnId });
       push(event);
     };
-    const history = await this.#ctx.storage.get<ModelMessage[]>("agent:history") || [];
+    const history = compactConversationHistory(await this.#ctx.storage.get<ModelMessage[]>("agent:history") || []);
     try {
       const result = await runAgentTurn({
         ownerText:text, history, modelGateway:this.#env.MODEL_GATEWAY,
@@ -155,7 +156,7 @@ export class AgentSession {
         maxTurns:Math.min(12,Math.max(1,Number(this.#env.AGENT_MAX_TURNS)||8)),
         maxActions:Math.min(24,Math.max(1,Number(this.#env.AGENT_MAX_ACTIONS)||18))
       });
-      const nextHistory = result.messages.filter(message => message.role !== "system").slice(-28);
+      const nextHistory = compactConversationHistory(result.messages);
       await this.#ctx.storage.put("agent:history", nextHistory);
       const status: MissionStatus = result.status === "waiting_owner" ? "waiting_owner" : result.status === "unknown" ? "unknown" : "completed";
       const nextStatus = transitionMission(state.status, status);
