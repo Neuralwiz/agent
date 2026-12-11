@@ -22,8 +22,12 @@ export function normalizePublicUrl(input: unknown): URL {
 
 export function explicitHostsFromOwnerText(text: string): string[] {
   const found = new Set<string>();
-  for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
-    try { found.add(normalizePublicUrl(match[0].replace(/[),.!?]+$/, "")).hostname.toLowerCase()); } catch { /* unsafe URL is not authority */ }
+  const candidates = [
+    ...[...text.matchAll(/https?:\/\/[^\s<>"']+/gi)].map(match => match[0].replace(/[),.!?]+$/, "")),
+    ...[...text.matchAll(/(?:^|\s)((?:www\.)?[a-z0-9][a-z0-9.-]+\.[a-z]{2,})(?=\s|$|[),!?])/gi)].map(match => "https://" + match[1])
+  ];
+  for (const candidate of candidates) {
+    try { found.add(normalizePublicUrl(candidate).hostname.toLowerCase()); } catch { /* unsafe URL is not authority */ }
   }
   return [...found].slice(0, 8);
 }
