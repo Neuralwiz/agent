@@ -45,12 +45,13 @@ export async function runAgentTurn(input: {
   emit: (type: string, payload: Record<string, unknown>) => Promise<void>;
   maxActions?: number;
   maxSteps?: number;
+  maxTurns?: number;
   signal?: AbortSignal;
 }): Promise<{ status: string; answer: string; messages: ModelMessage[] }> {
   const maxActions = input.maxActions ?? 12;
-  const maxSteps = input.maxSteps ?? 8;
+  const maxSteps = input.maxTurns ?? input.maxSteps ?? 8;
   const hosts = explicitHostsFromOwnerText(input.ownerText);
-  const browser = new BrowserRunClient(input.browserBinding, hosts);
+  const browser = new BrowserRunClient({ binding:input.browserBinding, storage:input.storage, allowedHosts:hosts, ownerGoal:input.ownerText });
   const registry = new CapabilityRegistry();
   let actionCount = 0;
   let stagnationCount = 0;
@@ -118,7 +119,9 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
-      const direction = string(args.direction);
+      const rawDirection = string(args.direction);
+      if (rawDirection !== "up" && rawDirection !== "down") throw new Error("BROWSER_DIRECTION_INVALID");
+      const direction: "up" | "down" = rawDirection;
       guardRepeatedAction("scroll:"+direction);
       const result = await browser.scroll(direction);
       await input.emit("activity", { label: "Scrolled the page", detail: direction });
@@ -166,7 +169,7 @@ export async function runAgentTurn(input: {
     const response = await input.modelGateway.completeTurn({
       model: input.model,
       messages,
-      tools: registry.definitions()
+      tools: registry.definitions().map(tool => ({ type:"function" as const, function:tool.function }))
     });
     messages.push(response.message);
     const calls = response.message.tool_calls ?? [];
@@ -175,7 +178,6 @@ export async function runAgentTurn(input: {
       break;
     }
     for (const call of calls) {
-      if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
       const receiptId = "r" + (++receiptSeq);
       let toolResult: unknown;
       let receiptStatus: "ok" | "failed" = "ok";
@@ -184,11 +186,7 @@ export async function runAgentTurn(input: {
         lastObservation = toolResult;
       } catch (error) {
         receiptStatus = "failed";
-        const code = error instanceof Error ? error.message : "TOOL_EXECUTION_FAILED";
-        toolResult = { ok:false, code, recoveryHint: "The action failed. Observe the current page again if needed, then try a different visible control or a more specific action. Do not invent a result." };
-        if (code === "OWNER_APPROVAL_REQUIRED" || code.startsWith("OWNER_APPROVAL_REQUIRED:")) status = "waiting_owner";
-        if (code.startsWith("BROWSER_") && (code.includes("UNKNOWN") || code.includes("STAGNATION"))) status = "unknown";
-        await input.emit("activity", { label:"Action stopped safely", detail:code });
+        toolResult = { status:"error", error: string((error as Error).message).slice(0, 200) };
       }
       const resultRecord = (toolResult && typeof toolResult === "object") ? toolResult as Record<string, unknown> : {};
       receipts.push({
@@ -204,20 +202,20 @@ export async function runAgentTurn(input: {
     }
   }
   if (!answer) {
-    answer = "Jag nådde stegsgränsen innan uppdraget var klart. Det som gjorts är inte markerat som verifierat.";
+    answer = "I reached the current execution limit before I could finish. The work is not marked as verified.";
     status = "unknown";
   }
   const requiresBrowser = /\b(go to|open|visit|browse|look at|research|search|compare|website|webpage|inspect|review|analy[sz]e|undersök|öppna|besök|kolla|jämför|sök)\b/i.test(input.ownerText);
   if (status === "completed" && requiresBrowser && hosts.length === 0) {
     status = "waiting_owner";
-    answer = "Jag behöver den publika webbadressen för att kunna inspektera sidan. Skicka URL:en du vill att jag ska använda.";
+    answer = "I need the public website address before I can inspect it. Send the URL you want me to use.";
   } else if (status === "completed" && requiresBrowser && !lastObservation) {
     status = "unknown";
-    answer = "Jag kunde inte fånga en tillförlitlig observation av sidan, så jag påstår inte att jag har inspekterat den. Ett nytt försök behövs.";
+    answer = "I could not capture a reliable page observation, so I am not claiming that I inspected the website. The browser result needs another attempt.";
   }
   if (status === "completed" && stagnationCount >= 3) {
     status = "unknown";
-    answer = "Sidan slutade förändras efter upprepade observationer. Jag slutade upprepa åtgärder och det begärda resultatet är inte verifierat.";
+    answer = "The page stopped changing after repeated observations. I stopped rather than repeat actions, and the requested outcome is not verified.";
   }
   const checked = validateAnswer(answer, receipts);
   if (checked.violations.length) {
