@@ -156,6 +156,30 @@ export async function runAgentTurn(input: {
     }
   });
   registry.register({
+    name: "browser_tabs", risk: "read", description: "List currently open public browser tabs within the owner's allowed host scope. Use this to understand multi-tab context before switching.", 
+    parameters: { type:"object", additionalProperties:false, properties:{}, required:[] },
+    execute: async () => {
+      actionCount++;
+      if (actionCount > maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      const tabs = await browser.listTabs();
+      await input.emit("activity", { label:"Mapped open browser tabs", detail:String(tabs.length) + " available" });
+      return { tabs };
+    }
+  });
+  registry.register({
+    name: "browser_select_tab", risk: "read", description: "Switch to a tab using the exact target id returned by browser_tabs, then capture a fresh observation.", 
+    parameters: { type:"object", additionalProperties:false, properties:{targetId:{type:"string",maxLength:200}}, required:["targetId"] },
+    execute: async args => {
+      actionCount++;
+      if (actionCount > maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      const targetId = string(args.targetId);
+      guardRepeatedAction("tab:" + targetId);
+      const observation = await browser.selectTab(targetId);
+      await input.emit("activity", { label:"Switched browser tab", detail:observation.title });
+      return addObservation(observation);
+    }
+  });
+  registry.register({
     name: "browser_fill", risk: "write", description: "Fill a non-sensitive text field only when both the exact field and exact value are explicitly written in the owner's request. Never submit.",
     parameters: { type:"object", additionalProperties:false, properties:{label:{type:"string",maxLength:200},value:{type:"string",maxLength:500}}, required:["label","value"] },
     execute: async args => {
