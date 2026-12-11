@@ -49,8 +49,10 @@ describe("Cloudflare Access assertion verification", () => {
 
   it("rejects a tampered signature", async () => {
     const signed = await token();
-    const tampered = signed.slice(0, -1) + (signed.endsWith("A") ? "B" : "A");
-    expect(await verifyCloudflareAccessJwt(tampered, { teamDomain, audience }, fetchJwks)).toBe(false);
+    const parts = signed.split(".");
+    const signature = parts[2];
+    parts[2] = (signature.startsWith("A") ? "B" : "A") + signature.slice(1);
+    expect(await verifyCloudflareAccessJwt(parts.join("."), { teamDomain, audience }, fetchJwks)).toBe(false);
   });
 
   it("rejects a valid signature issued for another audience", async () => {
