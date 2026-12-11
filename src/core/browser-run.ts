@@ -27,7 +27,7 @@ const OBSERVE_SCRIPT = `(() => {
     const name=clean(e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.innerText||e.getAttribute("title")||e.getAttribute("name"));
     if (!name || /password|passcode|token|secret|api.?key|otp|bank.?id|card|cvv|cvc/i.test(name+" "+type) || type==="password" || type==="hidden") return null;
     const tag=e.tagName.toLowerCase(), role=tag==="a"||e.getAttribute("role")==="link"?"link":tag==="input"||tag==="textarea"||tag==="select"||["textbox","combobox"].includes(e.getAttribute("role"))?"field":"button";
-    return {role,name,enabled:!e.disabled,visible:true};
+    return {role,name,enabled:!e.disabled,visible:true,filled:(tag==="input"||tag==="textarea")?Boolean(e.value):false};
   }).filter(Boolean);
   return {url:location.href,title:document.title,text:(document.body?.innerText||"").slice(0,6500),controls};
 })()`;
