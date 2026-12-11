@@ -65,6 +65,8 @@ export interface AgentEnv {
   AGENT_MAX_ACTIONS?: string;
   AGENT_JOURNAL_KEY: string;
   AGENT_LOCAL_DEV?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
 }
 
 export interface BrowserRunBinding {
