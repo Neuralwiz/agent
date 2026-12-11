@@ -1,6 +1,27 @@
 import type { RiskClass } from "./contracts";
 
-const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|0\.0\.0\.0|127\..*|10\..*|192\.168\..*|169\.254\..*|172\.(1[6-9]|2\d|3[01])\..*|\[::1\]|::1)$/i;
+const PRIVATE_HOST = /^(localhost|.*\\.localhost|.*\\.local|.*\\.internal|.*\\.test|.*\\.invalid|.*\\.example)$/i;
+function isPrivateAddress(hostname: string): boolean {
+  const host = hostname.replace(/^\\[|\\]$/g, "").toLowerCase();
+  const parts = host.split(".");
+  if (parts.length === 4 && parts.every(part => /^\\d{1,3}$/.test(part) && Number(part) <= 255)) {
+    const [a,b,c] = parts.map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && (b === 0 || b === 2 || b === 168)) ||
+      (a === 192 && b === 88 && c === 99) ||
+      (a === 198 && (b === 18 || b === 19 || b === 51)) ||
+      (a === 203 && b === 0 && c === 113);
+  }
+  if (host.includes(":")) {
+    return host === "::" || host === "::1" || host.startsWith("fc") || host.startsWith("fd") ||
+      /^fe[89ab]/.test(host) || host.startsWith("ff") || host.startsWith("::ffff:") ||
+      host.startsWith("2001:db8:") || host.startsWith("2002:");
+  }
+  return false;
+}
 const RISK_PATTERNS: Array<[RiskClass, RegExp]> = [
   ["identity", /\b(log ?in|sign ?in|bank ?id|password|passcode|one.time.code|2fa|authenticate)\b/i],
   ["destructive", /\b(delete|remove|erase|cancel account|terminate|wipe|radera|ta bort)\b/i],
@@ -14,7 +35,7 @@ export function normalizePublicUrl(input: unknown): URL {
   try { url = new URL(input); } catch { throw new Error("URL_INVALID"); }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("URL_SCHEME_BLOCKED");
   if (url.username || url.password || url.port) throw new Error("URL_CREDENTIALS_OR_PORT_BLOCKED");
-  if (PRIVATE_HOST.test(url.hostname) || !url.hostname.includes(".")) throw new Error("URL_PRIVATE_HOST_BLOCKED");
+  if (PRIVATE_HOST.test(url.hostname) || isPrivateAddress(url.hostname) || !url.hostname.includes(".")) throw new Error("URL_PRIVATE_HOST_BLOCKED");
   if (url.hostname.endsWith(".internal") || url.hostname.endsWith(".test")) throw new Error("URL_PRIVATE_HOST_BLOCKED");
   url.hash = "";
   return url;
