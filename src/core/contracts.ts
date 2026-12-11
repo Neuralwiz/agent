@@ -44,7 +44,9 @@ export interface BrowserObservation {
   url: string;
   title: string;
   text: string;
-  controls: Array<{ role: "button" | "link" | "field" | "selection"; name: string; enabled: boolean; visible: boolean }>;
+  controls: Array<{ role: "button" | "link" | "field" | "selection"; name: string; enabled: boolean; visible: boolean; filled?: boolean }>;
+  scrollY: number;
+  scrollHeight: number;
   observedAt: string;
 }
 
