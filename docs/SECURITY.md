@@ -34,7 +34,8 @@ Agent must not log in, complete identity checks, submit forms, send messages, pu
 
 ## Secrets and authentication
 
-- `XAI_API_KEY` and `AGENT_OWNER_TOKEN` are server-side Wrangler secrets.
+- `XAI_API_KEY`, `AGENT_OWNER_TOKEN`, and `AGENT_JOURNAL_KEY` are server-side Wrangler secrets.
+- The journal key must contain at least 32 characters. Do not rotate it without a journal migration.
 - The owner token is entered into the UI and held in tab memory only. It is not written to local storage.
 - Never put credentials in `wrangler.jsonc`, source files, screenshots, event payloads, or browser observations.
 - The current token is a single-owner bootstrap mechanism, not a multi-user identity system. Before a public multi-user release, replace it with verified identity and per-user authorization.
