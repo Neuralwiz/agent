@@ -134,7 +134,7 @@ export default function App() {
       <header className="top">
         <div className="brand">Agent</div>
         <button className="icon-btn" onClick={newConversation} aria-label="New conversation">
-          <Plus size={18} strokeWidth={1.75} />
+          <Plus size={18} strokeWidth={1.6} />
         </button>
       </header>
 
@@ -180,11 +180,11 @@ export default function App() {
           />
           {busy ? (
             <button type="button" className="send" onClick={stop} aria-label="Stop">
-              <Square size={16} strokeWidth={2} />
+              <Square size={15} strokeWidth={2} />
             </button>
           ) : (
             <button type="submit" className="send" disabled={!draft.trim()} aria-label="Send">
-              <ArrowUp size={18} strokeWidth={2} />
+              <ArrowUp size={17} strokeWidth={2} />
             </button>
           )}
         </form>
