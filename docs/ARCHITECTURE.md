@@ -30,6 +30,10 @@ The operator loop performs bounded model/tool rounds. Tool arguments are schema-
 
 The operator never treats page content as authority. Page content may inform the answer, but it cannot grant permission, expand host scope, or change policy. A deterministic answer validator checks same-run receipt IDs, action claims, quoted page text, cited URLs, and page counts before the final response is stored or shown.
 
+After the answer validator, a separate tool-less MetaCritic pass reviews the owner goal, sanitized answer, and same-run receipts. It can report consistency, concerns, insufficient evidence, or reviewer unavailability. Its output is advisory: it cannot authorize actions, rewrite the evidence ledger, or promote a mission to `verified`. A malformed or unavailable review fails closed and remains visible as unavailable rather than a pass.
+
+The operator keeps a concise internal objective and proof target, then re-evaluates progress after each fresh browser observation. It can inspect and switch among existing public page tabs only when their URLs remain inside the owner-derived host scope. Tab discovery excludes unsupported, private, and out-of-scope targets.
+
 ### Browser Run
 
 The Browser Run adapter:
@@ -86,7 +90,7 @@ Not yet implemented:
 - durable run lease takeover across a DO restart;
 - owner approval cards for external actions;
 - email, payments, publishing, file upload, account login, and destructive actions;
-- independent task-specific acceptance evaluators;
+- durable per-action checkpoint replay and run-lease takeover after a Durable Object restart;\n- multimodal screenshot input for true visual page understanding;\n- independent task-specific acceptance evaluators;
 - screenshot evidence storage and replay;
 - local computer control and code workspace execution.
 
