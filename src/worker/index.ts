@@ -29,7 +29,9 @@ export default {
       if (!env.XAI_API_KEY) return json(503,{error:"MODEL_NOT_CONFIGURED"});
       if (!env.AGENT_JOURNAL_KEY || env.AGENT_JOURNAL_KEY.length < 32) return json(503,{error:"JOURNAL_SIGNING_KEY_NOT_CONFIGURED"});
       if (!await equalSecret(env.AGENT_OWNER_TOKEN,token)) return json(401,{error:"OWNER_AUTH_REQUIRED"});
-      const conversationId = url.searchParams.get("conversation") || (request.method === "POST" ? (await request.clone().json().catch(()=>({}))).conversationId : null);
+      const body = request.method === "POST" && !url.searchParams.has("conversation") ? await request.clone().json().catch(()=>null) : null;
+      const bodyConversation = body && typeof body === "object" ? (body as Record<string,unknown>).conversationId : null;
+      const conversationId = url.searchParams.get("conversation") || bodyConversation;
       if (typeof conversationId !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(conversationId)) return json(400,{error:"CONVERSATION_ID_INVALID"});
       const id = env.SESSIONS.idFromName("owner:" + conversationId);
       const stub = env.SESSIONS.get(id);
