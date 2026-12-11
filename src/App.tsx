@@ -147,7 +147,7 @@ export default function App() {
       <a className="brand" href="/" aria-label="Agent home"><span className="brand-mark"><Sparkles size={16}/></span><span>agent</span></a>
       <div className="topbar-right">
         <span className={"status-dot "+(busy?"active":"")} />
-        <span className="status-label">{busy ? "Working" : missionStatus === "waiting_owner" ? "Waiting for you" : missionStatus === "unknown" ? "Needs review" : "Ready"}</span>
+        <span className="status-label">{busy ? "Working" : missionStatus === "waiting_owner" ? "Waiting for you" : missionStatus === "unknown" ? "Needs review" : missionStatus === "cancelled" ? "Stopped" : missionStatus === "error" || missionStatus === "failed" ? "Error" : "Ready"}</span>
         <button className="new-chat-button" disabled={busy} onClick={newConversation}><Plus size={14}/> New chat</button>
         <button className="icon-button" aria-label="Settings" onClick={()=>setShowSettings(value=>!value)}><Settings2 size={17}/></button>
       </div>
