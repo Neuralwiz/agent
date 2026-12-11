@@ -80,6 +80,7 @@ export function sanitizeUntrustedText(value: unknown, max = 6000): string {
     .replace(/(?:Bearer\s+)[A-Za-z0-9._~+\/-]{12,}/gi, "Bearer [redacted]")
     .replace(/(?:xai-|sk-|gh[pousr]_)[A-Za-z0-9_-]{12,}/gi, "[secret]")
     .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[email]")
+    .replace(/\b(?:\+?\d[\d\s().-]{7,}\d)\b/g, "[phone]")
     .replace(/\b\d{8,}\b/g, "[number]")
     .slice(0, max);
 }
