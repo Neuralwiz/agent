@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck, Sparkles, Command } from "lucide-react";
+import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck, Sparkles, Command, LoaderCircle, LockKeyhole, ArrowUpRight } from "lucide-react";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; status?: string; review?: string };
 type Activity = { id: string; label: string; detail?: string };
@@ -264,9 +264,9 @@ export default function App() {
   };
 
   const suggestions = [
-    "What is the latest on Cloudflare Workers?",
-    "Compare two public APIs for me",
-    "Summarize a page I give you"
+    "Research the best options for a task",
+    "Compare products and verify the details",
+    "Open a website and complete a workflow"
   ];
 
   return (
@@ -277,7 +277,7 @@ export default function App() {
           <span className="brand-copy"><strong>agent</strong><small>WEB OPERATOR</small></span>
         </a>
         <div className="top-actions">
-          <span className="connection-state"><i /> SYSTEM READY</span>
+          <span className="connection-state"><i /> PRIVATE WORKSPACE</span>
           <span className="top-divider" />
           <button className="icon-btn new-chat" onClick={newConversation} aria-label="New conversation" title="New conversation">
             <Plus size={17} strokeWidth={1.8} /><span>New chat</span>
@@ -289,9 +289,9 @@ export default function App() {
         {messages.length === 0 && !busy && (
           <div className="empty">
             <div className="empty-mark"><Sparkles size={25} strokeWidth={1.5} /></div>
-            <div className="empty-eyebrow"><span /> YOUR PERSONAL WEB OPERATOR</div>
-            <h1>Where should<br /><em>we start?</em></h1>
-            <p>Research the web. Understand what matters.<br className="desktop-break" /> Take action with clarity and control.</p>
+            <div className="empty-eyebrow"><span /> YOUR WEB OPERATOR <b>·</b> READY WHEN YOU ARE</div>
+            <h1>What can I take<br /><em>care of?</em></h1>
+            <p>Give me a goal. I’ll research, navigate and take action<br className="desktop-break" /> while keeping you informed at every step.</p>
             <div className="suggestions">
               {suggestions.map(s => (
                 <button key={s} className="suggestion" onClick={() => { setDraft(s); composerRef.current?.focus(); }}>
@@ -323,21 +323,21 @@ export default function App() {
         ))}
 
         {activities.length > 0 && (
-          <div className="run" role="status" aria-live="polite" aria-label="Agent activity">
+          <div className="run" role="status" aria-live="polite" aria-label="Agent activity"><div className="run-heading"><span className="run-heading-icon"><LoaderCircle size={14} /></span><span><strong>Working on your task</strong><small>Live activity · updates as the agent progresses</small></span><span className="run-live">LIVE</span></div><div className="run-timeline">
             {activities.map((a, i) => (
               <div key={a.id} className={"run-step" + (i === activities.length - 1 ? " current" : "")}>
                 <span className="run-dot" />
                 <span className="run-text">{a.label}{a.detail ? " · " + a.detail : ""}</span>
               </div>
             ))}
-          </div>
+          </div></div>
         )}
 
         {page && (
           <aside className="page-context" aria-label="Active browser session">
             <div className="page-context-top">
               <span className="page-context-label"><span className="page-live-dot" /> LIVE BROWSER SESSION</span>
-              <span className="page-context-secure"><ShieldCheck size={12} /> Read-only</span>
+              <span className="page-context-secure"><LockKeyhole size={12} /> Session protected</span>
             </div>
             <div className="page-context-site">
               <span className="page-context-icon"><Globe2 size={17} /></span>
@@ -346,7 +346,7 @@ export default function App() {
             </div>
             {page.excerpt && <p className="page-context-excerpt">{page.excerpt}</p>}
             {page.controls.length > 0 && <div className="page-context-controls">{page.controls.map((control,index) => <span key={control + index}>{control}</span>)}</div>}
-            {liveViewUrl && <button className="page-context-takeover" onClick={() => window.open(liveViewUrl, "_blank", "noopener,noreferrer")}>Take over this browser <ExternalLink size={12} /></button>}
+            {liveViewUrl && <button className="page-context-takeover" onClick={() => window.open(liveViewUrl, "_blank", "noopener,noreferrer")}>Open live browser <ArrowUpRight size={13} /></button>}
           </aside>
         )}
 
@@ -361,7 +361,7 @@ export default function App() {
             ref={composerRef}
             value={draft}
             onChange={e => setDraft(e.target.value)}
-            placeholder="Message Agent…"
+            placeholder="Describe what you want me to do…"
             aria-label="Message Agent"
             rows={1}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
@@ -376,7 +376,7 @@ export default function App() {
             </button>
           )}
         </form>
-        <div className="composer-footnote"><ShieldCheck size={11} /> Private session <span>·</span> You stay in control</div>
+        <div className="composer-footnote"><ShieldCheck size={11} /> Private session <span>·</span> You stay in control <span>·</span> <kbd>⇧</kbd><kbd>↵</kbd> for a new line</div>
       </footer>
     </div>
   );
