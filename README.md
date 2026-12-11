@@ -50,7 +50,7 @@ These are design inputs, not copied implementations. Agent owns fresh contracts 
 
 ## Production deployment
 
-Production deploys run from `main` through Cloudflare Workers Builds to the Worker `agent` and custom domain `https://agent.cryptchat.chat`. The Worker uses a private Cloudflare Service Binding to Ninja's `AgentModelGateway`, so the existing Ninja `XAI_API_KEY` stays in Ninja and is never copied into Agent or GitHub.
+Production deploys run from `main` through Cloudflare Workers Builds to the Worker `agent` and custom domain `https://agent.cryptchat.chat`. The Worker uses a private Cloudflare Service Binding to NyaNinja's private `AgentModelGateway`, so the existing NyaNinja `XAI_API_KEY` stays in Ninja and is never copied into Agent or GitHub.
 
 Runtime secrets are provisioned directly on the Agent Worker in Cloudflare: `AGENT_OWNER_TOKEN` and `AGENT_JOURNAL_KEY`. Browser Run uses Cloudflare's Browser binding; mission history remains in Agent's own SQLite-backed Durable Object.
 
