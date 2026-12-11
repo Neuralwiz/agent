@@ -5,6 +5,7 @@ import type { BrowserRunBinding } from "./contracts";
 import { BrowserRunClient } from "./browser-run";
 import { explicitHostsFromOwnerText } from "./security";
 import { validateAnswer, type ToolReceipt } from "./truth-policy";
+import { createWebResearchTools } from "./web-research";
 
 const SYSTEM = `You are Agent, a precise and reliable web operator. The owner communicates only through this conversation. Your job is to achieve the requested outcome with the browser when useful, then report only what same-run evidence supports.
 
@@ -19,11 +20,14 @@ BROWSER LOOP (mandatory):
 4. Re-observe immediately after every action. A click or scroll is not proof of success until the new observation confirms the expected change.
 5. If the page stops changing (stagnation), stop repeating the same action and report what remains unverified.
 
-TOOL DISCIPLINE:
-- browser_open only for a public HTTPS URL that appears explicitly in the owner's request. Stay inside the named hosts.
-- browser_click only on exact visible labels for read-only navigation or disclosure. Never submit forms.
-- browser_fill only for non-sensitive fields when both the field name and exact value are written by the owner.
-- Parallelize independent observations when possible. Sequence when one result is required for the next.
+TOOL DISCIPLINE (choose the lightest tool that works):
+- Discovery of unknown or current information → search_web, then web_read on the 2–4 best results in parallel.
+- Known public URL or documentation → web_read first (fast, full text).
+- Page is JS-heavy, login-required, interactive, or web_read returns empty/incomplete → browser_open / browser_observe / browser_click.
+- browser_open only for a public HTTPS URL explicitly in the owner's request. Stay inside named hosts.
+- browser_click only on exact visible labels for read-only navigation. Never submit forms.
+- browser_fill only when both field and exact value are written by the owner.
+- Parallelize independent reads. Sequence only when one result is required for the next.
 
 TRUTH AND REPORTING:
 - Never claim you visited, clicked, read, changed, or verified anything without a matching tool receipt in this run.
@@ -45,14 +49,14 @@ export async function runAgentTurn(input: {
   emit: (type: string, payload: Record<string, unknown>) => Promise<void>;
   maxActions?: number;
   maxSteps?: number;
-  maxTurns?: number;
   signal?: AbortSignal;
 }): Promise<{ status: string; answer: string; messages: ModelMessage[] }> {
   const maxActions = input.maxActions ?? 12;
-  const maxSteps = input.maxTurns ?? input.maxSteps ?? 8;
+  const maxSteps = input.maxSteps ?? 8;
   const hosts = explicitHostsFromOwnerText(input.ownerText);
-  const browser = new BrowserRunClient({ binding:input.browserBinding, storage:input.storage, allowedHosts:hosts, ownerGoal:input.ownerText });
+  const browser = new BrowserRunClient(input.browserBinding, hosts);
   const registry = new CapabilityRegistry();
+  for (const tool of createWebResearchTools()) registry.register(tool);
   let actionCount = 0;
   let stagnationCount = 0;
   let lastFingerprint = "";
@@ -119,9 +123,7 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
-      const rawDirection = string(args.direction);
-      if (rawDirection !== "up" && rawDirection !== "down") throw new Error("BROWSER_DIRECTION_INVALID");
-      const direction: "up" | "down" = rawDirection;
+      const direction = string(args.direction);
       guardRepeatedAction("scroll:"+direction);
       const result = await browser.scroll(direction);
       await input.emit("activity", { label: "Scrolled the page", detail: direction });
@@ -169,7 +171,7 @@ export async function runAgentTurn(input: {
     const response = await input.modelGateway.completeTurn({
       model: input.model,
       messages,
-      tools: registry.definitions().map(tool => ({ type:"function" as const, function:tool.function }))
+      tools: registry.definitions()
     });
     messages.push(response.message);
     const calls = response.message.tool_calls ?? [];
@@ -178,6 +180,7 @@ export async function runAgentTurn(input: {
       break;
     }
     for (const call of calls) {
+      if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
       const receiptId = "r" + (++receiptSeq);
       let toolResult: unknown;
       let receiptStatus: "ok" | "failed" = "ok";
@@ -186,7 +189,11 @@ export async function runAgentTurn(input: {
         lastObservation = toolResult;
       } catch (error) {
         receiptStatus = "failed";
-        toolResult = { status:"error", error: string((error as Error).message).slice(0, 200) };
+        const code = error instanceof Error ? error.message : "TOOL_EXECUTION_FAILED";
+        toolResult = { ok:false, code, recoveryHint: "The action failed. Observe the current page again if needed, then try a different visible control or a more specific action. Do not invent a result." };
+        if (code === "OWNER_APPROVAL_REQUIRED" || code.startsWith("OWNER_APPROVAL_REQUIRED:")) status = "waiting_owner";
+        if (code.startsWith("BROWSER_") && (code.includes("UNKNOWN") || code.includes("STAGNATION"))) status = "unknown";
+        await input.emit("activity", { label:"Action stopped safely", detail:code });
       }
       const resultRecord = (toolResult && typeof toolResult === "object") ? toolResult as Record<string, unknown> : {};
       receipts.push({
@@ -202,20 +209,20 @@ export async function runAgentTurn(input: {
     }
   }
   if (!answer) {
-    answer = "I reached the current execution limit before I could finish. The work is not marked as verified.";
+    answer = "Jag nådde stegsgränsen innan uppdraget var klart. Det som gjorts är inte markerat som verifierat.";
     status = "unknown";
   }
   const requiresBrowser = /\b(go to|open|visit|browse|look at|research|search|compare|website|webpage|inspect|review|analy[sz]e|undersök|öppna|besök|kolla|jämför|sök)\b/i.test(input.ownerText);
   if (status === "completed" && requiresBrowser && hosts.length === 0) {
     status = "waiting_owner";
-    answer = "I need the public website address before I can inspect it. Send the URL you want me to use.";
+    answer = "Jag behöver den publika webbadressen för att kunna inspektera sidan. Skicka URL:en du vill att jag ska använda.";
   } else if (status === "completed" && requiresBrowser && !lastObservation) {
     status = "unknown";
-    answer = "I could not capture a reliable page observation, so I am not claiming that I inspected the website. The browser result needs another attempt.";
+    answer = "Jag kunde inte fånga en tillförlitlig observation av sidan, så jag påstår inte att jag har inspekterat den. Ett nytt försök behövs.";
   }
   if (status === "completed" && stagnationCount >= 3) {
     status = "unknown";
-    answer = "The page stopped changing after repeated observations. I stopped rather than repeat actions, and the requested outcome is not verified.";
+    answer = "Sidan slutade förändras efter upprepade observationer. Jag slutade upprepa åtgärder och det begärda resultatet är inte verifierat.";
   }
   const checked = validateAnswer(answer, receipts);
   if (checked.violations.length) {
