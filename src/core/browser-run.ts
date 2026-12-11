@@ -18,6 +18,7 @@ export interface BrowserRunOptions {
 }
 
 const SESSION_KEY = "agent:browser-session:v1";
+const SESSION_HOSTS_KEY = "agent:browser-session-hosts:v1";
 const OBSERVE_SCRIPT = `(() => {
   const visible = (e) => { const r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width>1 && r.height>1 && s.display!=="none" && s.visibility!=="hidden"; };
   const clean = (s) => String(s||"").replace(/\\s+/g," ").trim().slice(0,120);
@@ -128,6 +129,14 @@ export class BrowserRunClient {
     const url = normalizePublicUrl(rawUrl);
     assertHostAllowed(url, this.#allowedHosts);
     let sessionId = await this.#sessionId();
+    const priorHosts = await this.#storage.get(SESSION_HOSTS_KEY);
+    const priorHostList = Array.isArray(priorHosts) ? priorHosts.filter((host): host is string => typeof host === "string") : [];
+    if (sessionId && this.#allowedHosts.some(host => !priorHostList.includes(host))) {
+      // Browser Run guardrails are fixed at acquisition. Expand scope only by replacing the session.
+      await this.#binding.closeSession(sessionId);
+      await this.#storage.put(SESSION_KEY, null);
+      sessionId = null;
+    }
     if (!sessionId) {
       // Persist the provider ID immediately. If the response is ambiguous, never blindly create a second session.
       const created = await this.#binding.acquire({
@@ -138,6 +147,7 @@ export class BrowserRunClient {
       if (!created?.sessionId) throw new Error("BROWSER_SESSION_ID_MISSING");
       sessionId = created.sessionId;
       await this.#storage.put(SESSION_KEY, sessionId);
+      await this.#storage.put(SESSION_HOSTS_KEY, this.#allowedHosts);
       await this.#onSession?.(sessionId);
     }
     await this.#connect(sessionId, async socket => {
@@ -264,5 +274,6 @@ export class BrowserRunClient {
     if (!sessionId) return;
     await this.#binding.closeSession(sessionId);
     await this.#storage.put(SESSION_KEY, null);
+    await this.#storage.put(SESSION_HOSTS_KEY, []);
   }
 }
