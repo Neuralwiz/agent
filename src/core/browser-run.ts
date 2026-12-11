@@ -208,6 +208,8 @@ export class BrowserRunClient {
       const nodes=[...document.querySelectorAll("button,a,[role=button],[role=link],[role=tab],summary")].filter(visible);
       const node=nodes.find(e=>norm(e.innerText||e.getAttribute("aria-label")||e.getAttribute("title"))===wanted);
       if(!node||node.disabled)return false;
+      const submits=node.matches('input[type="submit"],button[type="submit"]') || (node.closest("form") && node.tagName==="BUTTON" && node.type!=="button");
+      if(submits)return false;
       node.click(); return true;
     })()`;
     const clicked = await this.#connect(sessionId, socket => this.#evaluate<boolean>(socket, clickScript));
