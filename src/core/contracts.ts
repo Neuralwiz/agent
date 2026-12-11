@@ -69,7 +69,7 @@ export interface BrowserRunBinding {
   connectSession(sessionId: string, options?: Record<string, unknown>): Promise<{ webSocket: FetcherLike }>;
   closeSession(sessionId: string): Promise<unknown>;
   getLiveView(sessionId: string, options?: Record<string, unknown>): Promise<{ devtoolsFrontendUrl: string }>;
-  devtools: { listTargets(sessionId: string, options?: Record<string, unknown>): Promise<Array<{ id: string; type: string; url?: string; title?: string }>> };
+  devtools: { listTargets(sessionId: string, options?: Record<string, unknown>): Promise<Array<{ id: string; type: string; url?: string; title?: string; devtoolsFrontendUrl?: string }>> };
 }
 
 export interface DurableObjectNamespace {
