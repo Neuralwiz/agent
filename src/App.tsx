@@ -17,7 +17,10 @@ const conversation = () => {
 export default function App() {
   const [conversationId,setConversationId] = useState(conversation);
   const [token,setToken] = useState("");
-  const [showSettings,setShowSettings] = useState(false);\n  const [chatOpen,setChatOpen] = useState(true);\n  const [address,setAddress] = useState("");\n  const [browserError,setBrowserError] = useState(false);
+  const [showSettings,setShowSettings] = useState(false);
+  const [chatOpen,setChatOpen] = useState(true);
+  const [address,setAddress] = useState("");
+  const [browserError,setBrowserError] = useState(false);
   const [draft,setDraft] = useState("");
   const [messages,setMessages] = useState<Message[]>([]);
   const [activities,setActivities] = useState<Activity[]>([]);
@@ -26,7 +29,8 @@ export default function App() {
   const [notice,setNotice] = useState("");
   const [missionStatus,setMissionStatus] = useState("ready");
   const abortRef = useRef<AbortController|null>(null);
-  const endRef = useRef<HTMLDivElement|null>(null);\n  const composerRef = useRef<HTMLTextAreaElement|null>(null);
+  const endRef = useRef<HTMLDivElement|null>(null);
+  const composerRef = useRef<HTMLTextAreaElement|null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -136,7 +140,18 @@ export default function App() {
     setMissionStatus("ready");
   };
 
-  const openAddress = (event?:FormEvent) => {\n    event?.preventDefault();\n    const value = address.trim();\n    if (!value) return;\n    const url = /^https?:\\/\\//i.test(value) ? value : "https://"+value;\n    setAddress(url);\n    setDraft("Open "+url+" and show me the page.");\n    setChatOpen(true);\n    requestAnimationFrame(() => composerRef.current?.focus());\n  };\n\n  const stop = async () => {
+  const openAddress = (event?:FormEvent) => {
+    event?.preventDefault();
+    const value = address.trim();
+    if (!value) return;
+    const url = /^https?:\/\//i.test(value) ? value : "https://"+value;
+    setAddress(url);
+    setDraft("Open "+url+" and show me the page.");
+    setChatOpen(true);
+    requestAnimationFrame(() => composerRef.current?.focus());
+  };
+
+  const stop = async () => {
     try {
       const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",headers:{"authorization":"Bearer "+token}});
       if (!response.ok) abortRef.current?.abort();
@@ -147,7 +162,7 @@ export default function App() {
     <header className="browser-topbar">
       <a className="brand" href="/" aria-label="Agent home"><span className="brand-mark"><Sparkles size={15}/></span><span>agent</span></a>
       <div className="topbar-status"><span className={"status-dot "+(busy?"active":"")}/><span>{statusLabel}</span></div>
-      <div className="topbar-actions"><button className="chrome-icon" aria-label="New chat" onClick={newConversation}><Plus size={17}/></button><button className="chrome-icon" aria-label="Settings" onClick={()=>setShowSettings(true)}><MoreHorizontal size={19}/></button></div>
+      <div className="topbar-actions"><button className="chrome-icon" aria-label="Settings" onClick={()=>setShowSettings(true)}><MoreHorizontal size={19}/></button></div>
     </header>
     <form className="address-bar" onSubmit={openAddress}>
       <LockKeyhole size={13} className="address-lock"/><input aria-label="Website address" value={address} onChange={event=>setAddress(event.target.value)} placeholder="Search or enter address" inputMode="url" autoCapitalize="none" autoCorrect="off"/>
@@ -198,9 +213,8 @@ export default function App() {
       </>}
     </section>
     <nav className="bottom-toolbar" aria-label="Browser controls">
-      <button aria-label="Back" disabled><ArrowLeft size={18}/></button><button aria-label="Forward" disabled><ArrowRight size={18}/></button>
-      <button aria-label="Refresh" onClick={()=>{if(liveView)setBrowserError(false);}}><RefreshCw size={17}/></button>
-      <button className={chatOpen?"toolbar-active":""} aria-label="Agent chat" onClick={()=>setChatOpen(value=>!value)}><MessageCircle size={18}/>{messages.length>0&&<i/>}</button><button aria-label="New tab" onClick={newConversation}><Plus size={19}/></button>
+      <button className={chatOpen?"toolbar-active":""} aria-label={chatOpen?"Collapse Agent chat":"Open Agent chat"} onClick={()=>setChatOpen(value=>!value)}><MessageCircle size={18}/><span>Agent</span>{messages.length>0&&<i/>}</button>
+      <button aria-label="New conversation" onClick={newConversation}><Plus size={18}/><span>New chat</span></button>
     </nav>
     {showSettings&&<div className="settings-backdrop" onClick={()=>setShowSettings(false)}><section className="settings-panel" onClick={event=>event.stopPropagation()}>
       <div className="settings-head"><div><span className="settings-kicker">CONNECTION</span><h2>Operator access</h2></div><button className="chrome-icon" onClick={()=>setShowSettings(false)} aria-label="Close settings"><X size={17}/></button></div>
