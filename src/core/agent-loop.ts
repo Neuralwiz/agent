@@ -19,7 +19,7 @@ const json = (value: string) => { try { return JSON.parse(value) as Record<strin
 export async function runAgentTurn(input: {
   ownerText: string;
   history: ModelMessage[];
-  apiKey: string;
+  modelGateway: { completeTurn(input: { model: string; messages: ModelMessage[]; tools: ModelTool[] }): Promise<{ message: ModelMessage; finishReason: string }> };
   model: string;
   browserBinding: BrowserRunBinding;
   storage: { get(key:string):Promise<unknown>; put(key:string,value:unknown):Promise<void> };
@@ -135,7 +135,7 @@ export async function runAgentTurn(input: {
   await input.emit("activity", { label:"Understanding your request", detail:"Preparing a bounded browser mission" });
   for (let turn=0; turn<input.maxTurns; turn++) {
     if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
-    const result = await completeTurn({ apiKey:input.apiKey, model:input.model, messages, tools, signal:input.signal });
+    const result = await completeTurn({ gateway:input.modelGateway, model:input.model, messages, tools, signal:input.signal });
     messages.push(result.message);
     const calls = result.message.tool_calls || [];
     if (!calls.length) {
