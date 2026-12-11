@@ -26,7 +26,9 @@ export async function runAgentTurn(input: {
   maxTurns: number;
   maxActions: number;
 }): Promise<{ answer: string; messages: ModelMessage[]; status: "completed" | "waiting_owner" | "unknown" }> {
-  const hosts = explicitHostsFromOwnerText(input.ownerText);
+  const priorHosts = await input.storage.get("agent:allowed-hosts");
+  const hosts = [...new Set([...(Array.isArray(priorHosts) ? priorHosts.filter((host): host is string => typeof host === "string") : []), ...explicitHostsFromOwnerText(input.ownerText)])].slice(0, 12);
+  await input.storage.put("agent:allowed-hosts", hosts);
   let actionCount = 0;
   let lastObservation: Record<string, unknown> | null = null;
   const browser = new BrowserRunClient({
@@ -68,6 +70,24 @@ export async function runAgentTurn(input: {
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
       await input.emit("activity", { label:"Interacting with page", detail:string(args.label) });
       return addObservation(await browser.click(string(args.label)));
+    }
+  });
+  registry.register({
+    name: "browser_scroll", risk: "read", description: "Scroll the current page up or down and observe the result.",
+    parameters: { type:"object",additionalProperties:false,properties:{direction:{type:"string",enum:["up","down"]}},required:["direction"] },
+    execute: async args => {
+      actionCount++;
+      if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      return addObservation(await browser.scroll(string(args.direction) as "up" | "down"));
+    }
+  });
+  registry.register({
+    name: "browser_back", risk: "read", description: "Navigate back one step in the current browser tab and observe the result.",
+    parameters: { type:"object",additionalProperties:false,properties:{},required:[] },
+    execute: async () => {
+      actionCount++;
+      if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      return addObservation(await browser.back());
     }
   });
   registry.register({
