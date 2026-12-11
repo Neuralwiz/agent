@@ -61,10 +61,12 @@ Configure server-side secrets before enabling model-backed turns:
 
 ```bash
 npx wrangler secret put XAI_API_KEY
+npx wrangler secret put AGENT_OWNER_TOKEN
+# Optional override if the model name differs in your xAI account:
 npx wrangler secret put XAI_MODEL
 ```
 
-The browser integration requires the Cloudflare Browser Run binding and an account with Browser Run enabled. Never put API tokens in frontend code or commit secrets.
+The browser integration requires the Cloudflare Browser Run binding and an account with Browser Run enabled. Never put API tokens in frontend code or commit secrets. The owner token is a single-owner bootstrap credential; it is not a multi-user authentication system. For local development, copy `.dev.vars.example` to `.dev.vars` and fill the values locally.
 
 ## Verification language
 
