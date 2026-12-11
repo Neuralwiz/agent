@@ -124,7 +124,7 @@ export class AgentSession {
         maxTurns:Math.min(12,Math.max(1,Number(this.#env.AGENT_MAX_TURNS)||8)),
         maxActions:Math.min(24,Math.max(1,Number(this.#env.AGENT_MAX_ACTIONS)||18))
       });
-      const nextHistory = [...result.messages, { role:"assistant", content:result.answer } as ModelMessage].slice(-30);
+      const nextHistory = result.messages.filter(message => message.role !== "system").slice(-28);
       await this.#ctx.storage.put("agent:history", nextHistory);
       const status: MissionStatus = result.status === "waiting_owner" ? "waiting_owner" : result.status === "unknown" ? "unknown" : "completed";
       await this.#ctx.storage.put("agent:mission-state", { ...state, status, updatedAt:new Date().toISOString() });
