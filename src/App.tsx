@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck } from "lucide-react";
 
-type Message = { id: string; role: "user" | "assistant"; text: string; status?: string };
+type Message = { id: string; role: "user" | "assistant"; text: string; status?: string; review?: string };
 type Activity = { id: string; label: string; detail?: string };
 type AgentEvent = { seq: number; kind: string; payload: Record<string, unknown> };
 type BrowserPage = { url: string; title: string; excerpt: string; controls: string[] };
@@ -43,6 +43,7 @@ export default function App() {
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const reviewRef = useRef("");
 
   useEffect(() => {
     const textarea = composerRef.current;
@@ -59,12 +60,16 @@ export default function App() {
         const events = await response.json() as AgentEvent[];
         if (!active) return;
         const restored: Message[] = [];
+        let pendingReview = "";
         for (const event of events) {
           const payload = event.payload || {};
           if (event.kind === "mission.started" && typeof payload.goal === "string") {
             restored.push({ id: event.seq + "-user", role: "user", text: String(payload.goal) });
+          } else if (event.kind === "mission.review") {
+            pendingReview = typeof payload.summary === "string" ? payload.summary : "";
           } else if (event.kind === "assistant.message" && typeof payload.text === "string") {
-            restored.push({ id: event.seq + "-assistant", role: "assistant", text: String(payload.text), status: String(payload.status || "completed") });
+            restored.push({ id: event.seq + "-assistant", role: "assistant", text: String(payload.text), status: String(payload.status || "completed"), review: pendingReview });
+            pendingReview = "";
           } else if (event.kind === "browser.state" && typeof payload.url === "string") {
             setPage({ url:String(payload.url), title:String(payload.title || new URL(String(payload.url)).hostname), excerpt:String(payload.excerpt || ""), controls:Array.isArray(payload.controls) ? payload.controls.filter((item): item is string => typeof item === "string").slice(0,5) : [] });
           }
@@ -83,8 +88,12 @@ export default function App() {
       setPage({ url:String(payload.url), title:String(payload.title || new URL(String(payload.url)).hostname), excerpt:String(payload.excerpt || ""), controls:Array.isArray(payload.controls) ? payload.controls.filter((item): item is string => typeof item === "string").slice(0,5) : [] });
     } else if (event.kind === "browser.liveview" && typeof payload.url === "string") {
       setLiveViewUrl(String(payload.url));
+    } else if (event.kind === "mission.review") {
+      reviewRef.current = typeof payload.summary === "string" ? payload.summary : "";
+      setActivities(previous => [...previous, { id:id(), label:"Independent review", detail:String(payload.verdict || "review unavailable") }].slice(-8));
     } else if (event.kind === "assistant.message") {
-      setMessages(previous => [...previous, { id: id(), role: "assistant", text: String(payload.text || ""), status: String(payload.status || "completed") }]);
+      setMessages(previous => [...previous, { id: id(), role: "assistant", text: String(payload.text || ""), status: String(payload.status || "completed"), review: reviewRef.current }]);
+      reviewRef.current = "";
       setActivities([]);
     } else if (event.kind === "mission.finished") {
       if (payload.status === "cancelled") {
@@ -105,6 +114,7 @@ export default function App() {
     setMessages(previous => [...previous, { id: id(), role: "user", text }]);
     setActivities([{ id: id(), label: "Thinking" }]);
     setNotice("");
+    reviewRef.current = "";
     setLiveViewUrl("");
     setBusy(true);
     const controller = new AbortController();
@@ -213,6 +223,9 @@ export default function App() {
                 <button className="copy" onClick={() => copyMessage(message.id, message.text)} aria-label="Copy">
                   {copied === message.id ? <Check size={13} /> : <Copy size={13} />}
                 </button>
+              )}
+              {message.role === "assistant" && message.review && (
+                <div className="message-review"><ShieldCheck size={12} /><span>Independent review</span><span className="message-review-summary">{message.review}</span></div>
               )}
             </div>
           </div>
