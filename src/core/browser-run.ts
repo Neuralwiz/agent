@@ -156,7 +156,7 @@ export class BrowserRunClient {
       const created = await this.#binding.acquire({
         keepAlive: 600_000,
         targets: true,
-        guardrails: { allowedDomains: this.#allowedHosts }
+        guardrails: { allowedDomains: this.#allowedHosts.flatMap(host => [host, "*." + host]) }
       });
       if (!created?.sessionId) throw new Error("BROWSER_SESSION_ID_MISSING");
       sessionId = created.sessionId;
