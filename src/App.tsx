@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Check, ChevronDown, CircleStop, Command, Compass, Globe2, LockKeyhole, MessageCircle, MoreHorizontal, Plus, ShieldCheck, Sparkles, SquareArrowOutUpRight, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, CircleStop, Command, Compass, Globe2, LockKeyhole, MessageCircle, Settings2, Plus, ShieldCheck, Sparkles, SquareArrowOutUpRight, X } from "lucide-react";
 
 type Message = { id:string; role:"user"|"assistant"; text:string; status?:string };
 type Activity = { id:string; label:string; detail?:string };
@@ -162,10 +162,10 @@ export default function App() {
     <header className="browser-topbar">
       <a className="brand" href="/" aria-label="Agent home"><span className="brand-mark"><Sparkles size={15}/></span><span>agent</span></a>
       <div className="topbar-status"><span className={"status-dot "+(busy?"active":"")}/><span>{statusLabel}</span></div>
-      <div className="topbar-actions"><button className="chrome-icon" aria-label="Settings" onClick={()=>setShowSettings(true)}><MoreHorizontal size={19}/></button></div>
+      <div className="topbar-actions"><button className="chrome-icon" aria-label="Settings" onClick={()=>setShowSettings(true)}><Settings2 size={17}/></button></div>
     </header>
     <form className="address-bar" onSubmit={openAddress}>
-      <LockKeyhole size={13} className="address-lock"/><input aria-label="Website address" value={address} onChange={event=>setAddress(event.target.value)} placeholder="Search or enter address" inputMode="url" autoCapitalize="none" autoCorrect="off"/>
+      <LockKeyhole size={13} className="address-lock"/><input aria-label="Website address" value={address} onChange={event=>setAddress(event.target.value)} placeholder="Enter a website address" inputMode="url" autoCapitalize="none" autoCorrect="off"/>
       {address && <button type="button" className="address-clear" onClick={()=>setAddress("")} aria-label="Clear address"><X size={14}/></button>}
       <button type="submit" className="address-go" aria-label="Open address"><ArrowUp size={15}/></button>
     </form>
@@ -177,8 +177,8 @@ export default function App() {
         <div className="home-orbit orbit-one"/><div className="home-orbit orbit-two"/>
         <div className="home-content"><div className="home-mark"><Compass size={23}/></div><div className="home-kicker">A CLEARER WAY THROUGH THE WEB</div>
           <h1>{messages.length ? "Your next move." : "Where to?"}</h1><p>{messages.length ? "Your browser stays ready while Agent works alongside you." : "A browser with an operator built in."}</p>
-          <form className="home-search" onSubmit={openAddress}><Globe2 size={17}/><input aria-label="Search the web" value={address} onChange={event=>setAddress(event.target.value)} placeholder="Enter a website or search the web"/><button type="submit" aria-label="Go"><ArrowUp size={17}/></button></form>
-          <div className="home-shortcuts"><button onClick={()=>{setDraft("Find and summarize the most important news today.");setChatOpen(true);}}><span className="shortcut-icon"><Globe2 size={15}/></span><span>Explore the web</span></button><button onClick={()=>{setDraft("Compare these websites and tell me what matters.");setChatOpen(true);}}><span className="shortcut-icon"><Command size={15}/></span><span>Research something</span></button></div>
+          <form className="home-search" onSubmit={openAddress}><Globe2 size={17}/><input aria-label="Search the web" value={address} onChange={event=>setAddress(event.target.value)} placeholder="Enter a website address to open"/><button type="submit" aria-label="Go"><ArrowUp size={17}/></button></form>
+          <div className="home-shortcuts"><button onClick={()=>{setDraft("Find and summarize the most important news today.");setChatOpen(true);requestAnimationFrame(() => composerRef.current?.focus());}}><span className="shortcut-icon"><Globe2 size={15}/></span><span>Explore the web</span></button><button onClick={()=>{setDraft("Compare these websites and tell me what matters.");setChatOpen(true);requestAnimationFrame(() => composerRef.current?.focus());}}><span className="shortcut-icon"><Command size={15}/></span><span>Research something</span></button></div>
         </div><div className="home-footnote"><ShieldCheck size={13}/> Private by design <span/> You stay in control</div>
       </div>}
     </section>
