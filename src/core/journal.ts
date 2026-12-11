@@ -30,11 +30,11 @@ export async function verifyJournal(events: MissionEvent[], signingKey:string): 
   let seq = 0;
   for (const event of events) {
     if (event.seq !== ++seq || event.previousDigest !== previous) return false;
-    const expected = await createJournalEvent({
+    const verifiedEvent: MissionEvent = await createJournalEvent<Record<string, unknown>>({
       id: event.id, missionId: event.missionId, seq: event.seq, kind: event.kind,
       payload: event.payload as Record<string, unknown>, previousDigest: previous, at: event.at, signingKey
     });
-    if (expected.digest !== event.digest || expected.signature !== event.signature) return false;
+    if (verifiedEvent.digest !== event.digest || verifiedEvent.signature !== event.signature) return false;
     previous = event.digest;
   }
   return true;
