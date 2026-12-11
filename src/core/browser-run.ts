@@ -156,9 +156,7 @@ export class BrowserRunClient {
       const nodes=[...document.querySelectorAll("button,a,[role=button],[role=link],[role=tab],summary")].filter(visible);
       const node=nodes.find(e=>norm(e.innerText||e.getAttribute("aria-label")||e.getAttribute("title"))===wanted);
       if(!node||node.disabled)return {ok:false,reason:"TARGET_NOT_FOUND"};
-      const href=node.href||null;
-      node.click();
-      return {ok:true,href};
+      return {ok:true,href:node.href||null};
     })()`;
     const result = await this.#connect(sessionId, socket => this.#evaluate<{ok:boolean;reason?:string;href?:string|null}>(socket, script));
     if (!result?.ok) throw new Error(result?.reason || "BROWSER_CLICK_NOT_PERFORMED");
@@ -166,6 +164,17 @@ export class BrowserRunClient {
       const target = normalizePublicUrl(result.href);
       assertHostAllowed(target, this.#allowedHosts);
     }
+    const clickScript = `(() => {
+      const wanted=${JSON.stringify(label.trim().toLocaleLowerCase())};
+      const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.display!=="none"&&s.visibility!=="hidden"};
+      const norm=s=>String(s||"").replace(/\\s+/g," ").trim().toLocaleLowerCase();
+      const nodes=[...document.querySelectorAll("button,a,[role=button],[role=link],[role=tab],summary")].filter(visible);
+      const node=nodes.find(e=>norm(e.innerText||e.getAttribute("aria-label")||e.getAttribute("title"))===wanted);
+      if(!node||node.disabled)return false;
+      node.click(); return true;
+    })()`;
+    const clicked = await this.#connect(sessionId, socket => this.#evaluate<boolean>(socket, clickScript));
+    if (!clicked) throw new Error("BROWSER_CLICK_NOT_PERFORMED");
     return this.observe();
   }
 
