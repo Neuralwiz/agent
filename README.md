@@ -2,7 +2,7 @@
 
 **Agent is a chat-first web operator.** One conversation is the control surface; a persistent browser session is the execution environment; the mission journal is the source of truth.
 
-The product is intentionally not a dashboard, workflow builder, or collection of disconnected agents. The owner states an outcome. Agent interprets it, plans a bounded mission, uses the browser, verifies the observed result, and reports only what the journal can support.
+The product is intentionally not a dashboard, workflow builder, or collection of disconnected agents. The owner states an outcome. Agent interprets it, executes bounded browser work, re-observes the page, and reports only what same-run evidence can support.
 
 ## Product invariants
 
