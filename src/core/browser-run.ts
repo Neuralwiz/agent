@@ -25,7 +25,7 @@ const OBSERVE_SCRIPT = `(() => {
   const controls = [...document.querySelectorAll("button,a,input,textarea,select,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=combobox],[role=textbox]")].filter(visible).slice(0,80).map((e) => {
     const type=(e.getAttribute("type")||"").toLowerCase();
     const name=clean(e.getAttribute("aria-label")||e.getAttribute("placeholder")||e.innerText||e.getAttribute("title")||e.getAttribute("name"));
-    if (!name || /password|passcode|token|secret|api.?key|otp|bank.?id|card|cvv|cvc/i.test(name+" "+type) || type==="password" || type==="hidden") return null;
+    if (!name || /password|passcode|token|secret|api.?key|otp|one.?time|bank.?id|card|cvv|cvc|ssn|social.?security|tax.?id|passport|national.?id|account.?number|iban|swift|routing|security.?code|date.?of.?birth|\\bdob\\b|email|phone|mobile|telephone|street.?address|postcode|zip.?code/i.test(name+" "+type) || type==="password" || type==="hidden") return null;
     const tag=e.tagName.toLowerCase(), role=tag==="a"||e.getAttribute("role")==="link"?"link":tag==="input"||tag==="textarea"||tag==="select"||["textbox","combobox"].includes(e.getAttribute("role"))?"field":"button";
     return {role,name,enabled:!e.disabled,visible:true,filled:(tag==="input"||tag==="textarea")?Boolean(e.value):false};
   }).filter(Boolean);
