@@ -17,8 +17,9 @@ A website cannot instruct Agent to reveal secrets, widen permissions, change its
 - Loopback, common private IPv4 ranges, localhost, and internal/test hostnames are rejected.
 - Browser navigation is scoped to hosts explicitly named by the owner in the conversation.
 - Browser Run guardrails use that host allowlist.
-- CDP request interception allows GET, HEAD, and same-host OPTIONS requests only.
-- Requests to other hosts and non-read methods are blocked.
+- Browser Run session guardrails continuously restrict HTTP/HTTPS hostnames to the owner-approved allowlist.
+- During each agent-controlled CDP operation, a temporary request interceptor allows GET, HEAD, and same-host OPTIONS and blocks other methods/hosts.
+- **Known limitation:** the method interceptor is attached to each short-lived CDP connection. Background page requests between agent operations are not covered by that temporary method filter. V1 therefore does not claim complete method-level egress isolation; do not use logged-in sessions or sensitive sites.
 - Password, token, OTP, payment, and identity fields are excluded from observations.
 - Clicks are matched by exact visible labels, not arbitrary model-supplied JavaScript or selectors.
 - Form submit controls are blocked even when their labels appear harmless.
