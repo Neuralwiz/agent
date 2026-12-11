@@ -275,36 +275,39 @@ export async function runAgentTurn(input: {
   } else {
     answer = checked.answer;
   }
-  await input.emit("activity", { label:"Independently reviewing the result" });
-  let review;
-  try {
-    review = await withTimeout(reviewMissionOutcome({
-      gateway:input.modelGateway,
-      model:input.model,
-      goal:input.ownerText,
-      answer,
-      status,
-      receipts,
-      signal:input.signal
-    }), { timeoutMs:45_000, timeoutCode:"MISSION_REVIEW_TIMEOUT", signal:input.signal });
-  } catch (error) {
-    if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
-    review = {
-      verdict:"unavailable" as const,
-      summary:"Independent review timed out; the response is retained but not marked verified.",
-      findings:["review_timeout"]
-    };
+  const requiresEvidence = requiresBrowser || receipts.length > 0;
+  if (requiresEvidence && status !== "waiting_owner") {
+    await input.emit("activity", { label:"Independently reviewing the result" });
+    let review;
+    try {
+      review = await withTimeout(reviewMissionOutcome({
+        gateway:input.modelGateway,
+        model:input.model,
+        goal:input.ownerText,
+        answer,
+        status,
+        receipts,
+        signal:input.signal
+      }), { timeoutMs:45_000, timeoutCode:"MISSION_REVIEW_TIMEOUT", signal:input.signal });
+    } catch (error) {
+      if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
+      review = {
+        verdict:"unavailable" as const,
+        summary:"Independent review timed out; the response is retained but not marked verified.",
+        findings:["review_timeout"]
+      };
+    }
+    const gated = applyReviewGate({ status, answer, requiresEvidence, verdict:review.verdict });
+    status = gated.status;
+    answer = gated.answer;
+    await input.emit("mission.review", { verdict:review.verdict, summary:review.summary, findings:review.findings, verified:false });
+    await input.emit("evidence.recorded", {
+      kind:"meta-critic",
+      status:review.verdict === "consistent" ? "passed" : review.verdict === "concerns" ? "failed" : "unknown",
+      summary:review.summary,
+      references:receipts.map(receipt=>({kind:"receipt",id:receipt.id}))
+    });
   }
-  const gated = applyReviewGate({ status, answer, requiresEvidence:requiresBrowser || receipts.length > 0, verdict:review.verdict });
-  status = gated.status;
-  answer = gated.answer;
-  await input.emit("mission.review", { verdict:review.verdict, summary:review.summary, findings:review.findings, verified:false });
-  await input.emit("evidence.recorded", {
-    kind:"meta-critic",
-    status:review.verdict === "consistent" ? "passed" : review.verdict === "concerns" ? "failed" : "unknown",
-    summary:review.summary,
-    references:receipts.map(receipt=>({kind:"receipt",id:receipt.id}))
-  });
   const lastMessage = messages[messages.length - 1];
   if (lastMessage?.role === "assistant" && !lastMessage.tool_calls) {
     messages[messages.length - 1] = { ...lastMessage, content:answer };
