@@ -16,6 +16,10 @@ describe("evidence-backed answer policy", () => {
     expect(result.violations).toContain("external_action");
     expect(result.answer).toContain("can't substantiate");
   });
+  it("catches coordinated external actions after a browser click", () => {
+    const result = validateAnswer("I clicked the checkout button and paid for the order.", []);
+    expect(result.violations).toContain("external_action");
+  });
   it("preserves negated claims and future offers", () => {
     const result = validateAnswer("I have not submitted the form. I can help you review it.", []);
     expect(result.violations).toEqual([]);
