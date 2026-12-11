@@ -28,9 +28,6 @@ describe("Agent security boundary", () => {
   it("redacts common secrets and identifiers from page text", () => {
     expect(sanitizeUntrustedText("Bearer abcdefghijklmnop token xai-abcdefghijklmnop").includes("abcdefghijklmnop")).toBe(false);
   });
-});
-
-
   it("classifies Swedish identity, payment and submission controls as consequential", () => {
     for (const label of ["Logga in", "Skapa konto", "Registrera"]) {
       expect(classifyAction(label, "click")).toBe("identity");
@@ -41,3 +38,5 @@ describe("Agent security boundary", () => {
       expect(() => assertReadOnlyAction(label, "click")).toThrow("OWNER_APPROVAL_REQUIRED:EXTERNAL");
     }
   });
+
+});
