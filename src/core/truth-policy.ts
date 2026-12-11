@@ -12,7 +12,7 @@ const RULES: ClaimRule[] = [
   { category:"browser_fill", pattern:/\b(?:i (?:have )?(?:filled|entered|typed)|jag (?:har )?(?:fyllt i|fyllde i|skrivit in|skrev in|angett|angav))\b/i, tools:["browser_fill"] },
   { category:"browser_findings", pattern:/\b(?:i found|i identified|jag hittade|jag identifierade|the page shows|sidan visar)\b/i, tools:["browser_open","browser_observe","browser_click","browser_fill"] },
   { category:"web_search", pattern:/\b(?:i (?:have )?searched|i googled|jag (?:har )?(?:sökt|sökte)|jag googlade)\b/i, tools:["web_search"] },
-  { category:"verification", pattern:/\b(?:i (?:have )?(?:verified|confirmed|tested|proved)|jag (?:har )?(?:verifierat|bekräftat|testat|bevisat))\b/i, tools:["mission_verify"] },
+  { category:"verification", pattern:/\b(?:i (?:have )?(?:verified|confirmed|tested|proved)|jag (?:har )?(?:verifierat|verifierade|bekräftat|bekräftade|testat|testade|bevisat|bevisade))\b/i, tools:["mission_verify"] },
   { category:"identity_action", pattern:/\b(?:i (?:have )?(?:logged in|signed in|authenticated)|jag (?:har )?(?:loggat in|loggade in|autentiserat mig))\b/i, tools:[] },
   { category:"mutation", pattern:/\b(?:i (?:have )?(?:changed|updated|saved|edited|fixed|repaired|modified)|jag (?:har )?(?:ändrat|ändrade|uppdaterat|uppdaterade|sparat|sparade|redigerat|redigerade|fixat|fixade|reparerat|reparerade))\b/i, tools:["workspace_write"] },
   { category:"external_action", pattern:/\b(?:i (?:have )?(?:sent|submitted|published|posted|paid|purchased|ordered|deleted|deployed|accepted|agreed)|jag (?:har )?(?:skickat|skickade|skickat in|publicerat|publicerade|postat|postade|betalat|betalade|köpt|köpte|beställt|beställde|raderat|raderade|deployat|godkänt|godkände|accepterat|accepterade))\b/i, tools:[] }
