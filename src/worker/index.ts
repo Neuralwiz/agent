@@ -22,11 +22,10 @@ export { AgentSession };
 export default {
   async fetch(request: Request, env: AgentEnv): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/api/health") return json(200,{ ok:true, product:"agent", browserRun:!!env.BROWSER });
+    if (url.pathname === "/api/health") return json(200,{ ok:true, product:"agent", browserRun:!!env.BROWSER, modelGateway:!!env.NINJA_MODEL });
     if (url.pathname.startsWith("/api/")) {
       const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i,"") || "";
       if (!env.AGENT_OWNER_TOKEN || env.AGENT_OWNER_TOKEN.length < 32) return json(503,{error:"OWNER_TOKEN_NOT_CONFIGURED"});
-      if (!env.XAI_API_KEY) return json(503,{error:"MODEL_NOT_CONFIGURED"});
       if (!env.AGENT_JOURNAL_KEY || env.AGENT_JOURNAL_KEY.length < 32) return json(503,{error:"JOURNAL_SIGNING_KEY_NOT_CONFIGURED"});
       if (!await equalSecret(env.AGENT_OWNER_TOKEN,token)) return json(401,{error:"OWNER_AUTH_REQUIRED"});
       const body = request.method === "POST" && !url.searchParams.has("conversation") ? await request.clone().json().catch(()=>null) : null;
