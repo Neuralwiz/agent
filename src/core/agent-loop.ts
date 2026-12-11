@@ -239,12 +239,21 @@ export async function runAgentTurn(input: {
         await input.emit("activity", { label:"Action stopped safely", detail:code });
       }
       const resultRecord = (toolResult && typeof toolResult === "object") ? toolResult as Record<string, unknown> : {};
+      const researchSources = Array.isArray(resultRecord.results)
+        ? resultRecord.results.slice(0, 8).flatMap(item => {
+            if (!item || typeof item !== "object") return [];
+            const source = item as Record<string, unknown>;
+            if (typeof source.url !== "string") return [];
+            return [{ url:source.url, text:[source.title,source.snippet].filter((value):value is string => typeof value === "string").join(" ").slice(0,1200) }];
+          })
+        : [];
       receipts.push({
         id: receiptId,
         tool: call.function.name,
         status: receiptStatus,
         url: typeof resultRecord.url === "string" ? resultRecord.url : undefined,
-        pageText: typeof resultRecord.pageText === "string" ? resultRecord.pageText : undefined
+        pageText: typeof resultRecord.pageText === "string" ? resultRecord.pageText : typeof resultRecord.text === "string" ? resultRecord.text : undefined,
+        sources: researchSources
       });
       toolResult = { ...resultRecord, receipt: receiptId };
       await input.emit("evidence.recorded", { kind:"browser", status:receiptStatus === "ok" ? "passed" : "failed", summary:receiptStatus === "ok" ? "A browser capability returned successfully." : "A browser capability did not complete.", references:[{kind:"tool",id:call.function.name},{kind:"receipt",id:receiptId}] });
