@@ -10,6 +10,20 @@ describe("evidence-backed answer policy", () => {
     expect(result.answer).toContain("I opened the page");
     expect(result.answer).toContain("[r1]");
   });
+  it("accepts web research claims and source links backed by search results", () => {
+    const result = validateAnswer("I searched the web and found the official docs at https://docs.example/guide.", [
+      { id:"r1", tool:"search_web", status:"ok", sources:[{url:"https://docs.example/guide",text:"Official docs for the platform"}] }
+    ]);
+    expect(result.violations).toEqual([]);
+    expect(result.answer).toContain("[r1]");
+  });
+  it("accepts read claims backed by the lightweight web reader", () => {
+    const result = validateAnswer("I read the documentation.", [
+      { id:"r1", tool:"web_read", status:"ok", url:"https://docs.example/guide", pageText:"Documentation contents" }
+    ]);
+    expect(result.violations).toEqual([]);
+    expect(result.answer).toContain("[r1]");
+  });
   it("removes claims without matching receipts", () => {
     const result = validateAnswer("I clicked the checkout button and paid for the order.", []);
     expect(result.violations).toContain("browser_click");
