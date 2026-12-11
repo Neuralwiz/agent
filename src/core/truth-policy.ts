@@ -32,9 +32,9 @@ function normalizeUrl(value:string): string {
     return (url.origin + url.pathname).replace(/\/$/,"").toLowerCase();
   } catch { return ""; }
 }
-function quoteMatches(quote:string, receipts:ToolReceipt[]): boolean {
+function quoteReceipt(quote:string, receipts:ToolReceipt[]): ToolReceipt | undefined {
   const needle = quote.replace(/\s+/g," ").trim().toLocaleLowerCase();
-  return receipts.some(receipt => receipt.status === "ok" && typeof receipt.pageText === "string" &&
+  return receipts.find(receipt => receipt.status === "ok" && typeof receipt.pageText === "string" &&
     receipt.pageText.replace(/\s+/g," ").toLocaleLowerCase().includes(needle));
 }
 
@@ -69,10 +69,19 @@ export function validateAnswer(answer: string, receipts: ToolReceipt[]): { answe
     }
 
     const quotes = [...sentence.matchAll(/["“„»«]([^"“”„»«]{5,})["”»]/g)].map(match=>match[1]);
-    if (quotes.some(quote=>!quoteMatches(quote,receipts))) bad.push("unbacked_quote");
+    for (const quote of quotes) {
+      const source = quoteReceipt(quote,citedIds.length ? cited : receipts);
+      if (!source) bad.push(citedIds.length ? "quote_ref_mismatch" : "unbacked_quote");
+      else if (!citedIds.length) autoRefs.add(source.id);
+    }
 
     const urls = [...sentence.matchAll(/https?:\/\/[^\s"'<>|]+/g)].map(match=>match[0]);
-    if (urls.some(url=>!knownUrls.has(normalizeUrl(url)))) bad.push("uncited_url");
+    for (const url of urls) {
+      const source = receipts.find(receipt=>receipt.status==="ok"&&normalizeUrl(receipt.url||"")===normalizeUrl(url));
+      if (!source) bad.push("uncited_url");
+      else if (citedIds.length && !cited.some(receipt=>receipt.id===source.id)) bad.push("url_ref_mismatch");
+      else if (!citedIds.length) autoRefs.add(source.id);
+    }
 
     const countMatch = /\b(?:i|we|jag|vi)\s+(?:have\s+|har\s+)?(?:opened|visited|read|inspected|läst|läste|öppnat|öppnade|besökt|besökte)\s+(one|two|three|four|five|six|seven|eight|nine|ten|en|ett|två|tre|fyra|fem|sex|sju|åtta|nio|tio|\d+)\s+(?:pages?|sites?|websites?|sidor|webbplatser)\b/i.exec(sentence);
     if (countMatch) {
