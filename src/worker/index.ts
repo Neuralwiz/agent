@@ -1,5 +1,6 @@
 import type { AgentEnv } from "../core/contracts";
 import { AgentSession } from "./session";
+import { verifyCloudflareAccessJwt } from "../core/security";
 
 function json(status:number, body:Record<string,unknown>) {
   return Response.json(body,{status,headers:{"cache-control":"no-store"}});
@@ -18,7 +19,7 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       const localDevelopment = env.AGENT_LOCAL_DEV === "1" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
       const accessAssertion = request.headers.get("cf-access-jwt-assertion") || "";
-      if (!localDevelopment && accessAssertion.split(".").length !== 3) return json(401,{error:"CLOUDFLARE_ACCESS_REQUIRED"});
+      if (!localDevelopment && !(await verifyCloudflareAccessJwt(accessAssertion, { teamDomain:env.CF_ACCESS_TEAM_DOMAIN || "", audience:env.CF_ACCESS_AUD || "" }))) return json(401,{error:"CLOUDFLARE_ACCESS_REQUIRED"});
       if (!env.AGENT_JOURNAL_KEY || env.AGENT_JOURNAL_KEY.length < 32) return json(503,{error:"JOURNAL_SIGNING_KEY_NOT_CONFIGURED"});
       const body = request.method === "POST" && !url.searchParams.has("conversation") ? await request.clone().json().catch(()=>null) : null;
       const bodyConversation = body && typeof body === "object" ? (body as Record<string,unknown>).conversationId : null;
