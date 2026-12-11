@@ -1,4 +1,4 @@
-name: Deploy Agent to Cloudflare
+name: Verify Agent build
 
 on:
   push:
@@ -27,17 +27,3 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Typecheck and build
         run: npm run build
-      - name: Deploy Worker and runtime secrets
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
-          secrets: |
-            XAI_API_KEY
-            AGENT_OWNER_TOKEN
-            AGENT_JOURNAL_KEY
-        env:
-          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
-          AGENT_OWNER_TOKEN: ${{ secrets.AGENT_OWNER_TOKEN }}
-          AGENT_JOURNAL_KEY: ${{ secrets.AGENT_JOURNAL_KEY }}
