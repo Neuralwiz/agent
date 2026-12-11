@@ -102,13 +102,10 @@ export default function App() {
         const {value,done} = await reader.read();
         if (done) break;
         buffer += decoder.decode(value,{stream:true});
-        const frames = buffer.split("
-
-");
+        const frames = buffer.split("\n\n");
         buffer = frames.pop() || "";
         for (const frame of frames) {
-          const dataLine = frame.split("
-").find(line=>line.startsWith("data: "));
+          const dataLine = frame.split("\n").find(line=>line.startsWith("data: "));
           if (!dataLine) continue;
           try { handleEvent(JSON.parse(dataLine.slice(6)) as AgentEvent); } catch { /* malformed event is ignored, not treated as proof */ }
         }
