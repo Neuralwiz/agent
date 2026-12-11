@@ -24,7 +24,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/api/health") return json(200,{ ok:true, product:"agent", browserRun:!!env.BROWSER });
     if (url.pathname.startsWith("/api/")) {
-      const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i,"") || "";
+      const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i,"") || "";
       if (!env.AGENT_OWNER_TOKEN || env.AGENT_OWNER_TOKEN.length < 32) return json(503,{error:"OWNER_TOKEN_NOT_CONFIGURED"});
       if (!env.XAI_API_KEY) return json(503,{error:"MODEL_NOT_CONFIGURED"});
       if (!env.AGENT_JOURNAL_KEY || env.AGENT_JOURNAL_KEY.length < 32) return json(503,{error:"JOURNAL_SIGNING_KEY_NOT_CONFIGURED"});
