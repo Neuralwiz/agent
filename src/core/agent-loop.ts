@@ -25,6 +25,7 @@ export async function runAgentTurn(input: {
   emit(event: string, payload: Record<string, unknown>): Promise<void>;
   maxTurns: number;
   maxActions: number;
+  signal?: AbortSignal;
 }): Promise<{ answer: string; messages: ModelMessage[]; status: "completed" | "waiting_owner" | "unknown" }> {
   const priorHosts = await input.storage.get("agent:allowed-hosts");
   const hosts = [...new Set([...(Array.isArray(priorHosts) ? priorHosts.filter((host): host is string => typeof host === "string") : []), ...explicitHostsFromOwnerText(input.ownerText)])].slice(0, 12);
@@ -111,7 +112,8 @@ export async function runAgentTurn(input: {
   let status: "completed" | "waiting_owner" | "unknown" = "completed";
   await input.emit("activity", { label:"Understanding your request", detail:"Preparing a bounded browser mission" });
   for (let turn=0; turn<input.maxTurns; turn++) {
-    const result = await completeTurn({ apiKey:input.apiKey, model:input.model, messages, tools });
+    if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
+    const result = await completeTurn({ apiKey:input.apiKey, model:input.model, messages, tools, signal:input.signal });
     messages.push(result.message);
     const calls = result.message.tool_calls || [];
     if (!calls.length) {
@@ -119,6 +121,7 @@ export async function runAgentTurn(input: {
       break;
     }
     for (const call of calls) {
+      if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
       let toolResult: unknown;
       try {
         toolResult = await registry.execute(call.function.name, json(call.function.arguments));
