@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Globe2, LockKeyhole, Settings2, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, Globe2, LockKeyhole, Plus, Settings2, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 
 type Message = { id:string; role:"user"|"assistant"; text:string; status?:string };
 type Activity = { id:string; label:string; detail?:string };
@@ -15,7 +15,7 @@ const conversation = () => {
 };
 
 export default function App() {
-  const conversationId = useMemo(conversation,[]);
+  const [conversationId,setConversationId] = useState(conversation);
   const [token,setToken] = useState("");
   const [showSettings,setShowSettings] = useState(false);
   const [draft,setDraft] = useState("");
@@ -120,7 +120,7 @@ export default function App() {
     }
   };
 
-  const stop = async () => {
+  const newConversation = () => {\n    const next = id();\n    sessionStorage.setItem("agent.conversation.v1",next);\n    setConversationId(next);\n    setMessages([]);\n    setActivities([]);\n    setLiveView(null);\n    setNotice("");\n    setMissionStatus("ready");\n  };\n\n  const stop = async () => {
     try {
       const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",headers:{"authorization":"Bearer "+token}});
       if (!response.ok) abortRef.current?.abort();
