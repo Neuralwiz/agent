@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck, Sparkles, Command, Search, ArrowUpRight } from "lucide-react";
+import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck, Sparkles, Command } from "lucide-react";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; status?: string; review?: string };
 type Activity = { id: string; label: string; detail?: string };
