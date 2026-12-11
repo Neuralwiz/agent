@@ -39,7 +39,7 @@ The Browser Run adapter:
 - issues a narrow set of CDP commands;
 - records a compact page observation with scroll position and non-sensitive filled-state metadata;
 - detects repeated no-progress actions and stops rather than looping;
-- filters browser network requests to owner-scoped hosts and read-oriented methods;
+- relies on session guardrails for owner-scoped hostnames and a temporary CDP method filter during each controlled operation;
 - exposes a short-lived Live View URL to the authenticated owner.
 
 The adapter opens a CDP connection for each operation and closes that connection afterward. The browser session itself remains alive. A provider session that has expired is reconciled before a replacement is created.
