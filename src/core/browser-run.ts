@@ -117,6 +117,20 @@ export class BrowserRunClient {
     });
   }
 
+  async #waitForLifecycle(socket: WebSocket, timeoutMs = 2_500): Promise<void> {
+    await new Promise<void>(resolve => {
+      const finish = () => { clearTimeout(timer); socket.removeEventListener("message", listener); resolve(); };
+      const listener = (event:MessageEvent) => {
+        try {
+          const message = JSON.parse(String(event.data)) as {method?:string};
+          if (message.method === "Page.domContentEventFired" || message.method === "Page.loadEventFired") finish();
+        } catch { /* non-JSON CDP frame */ }
+      };
+      const timer = setTimeout(finish,timeoutMs);
+      socket.addEventListener("message",listener);
+    });
+  }
+
   async #evaluate<T>(socket: WebSocket, expression: string): Promise<T> {
     const response = await this.#command<{ result?: { value?: T; exceptionDetails?: unknown } }>(socket, "Runtime.evaluate", {
       expression, returnByValue: true, awaitPromise: true, userGesture: true
@@ -153,8 +167,9 @@ export class BrowserRunClient {
     await this.#connect(sessionId, async socket => {
       await this.#command(socket, "Page.enable");
       await this.#command(socket, "Runtime.enable");
+      const loaded = this.#waitForLifecycle(socket);
       await this.#command(socket, "Page.navigate", { url: url.href });
-      await new Promise(resolve => setTimeout(resolve, 700));
+      await loaded;
     });
     const observation = await this.observe();
     let liveViewUrl: string | null = null;
