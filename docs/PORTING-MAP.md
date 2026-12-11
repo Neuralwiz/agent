@@ -7,7 +7,7 @@ This document records what was inspected, what was carried into Agent, and what 
 | Ninja | Browser mission loop with objective progress, stagnation detection, adaptive target checks, same-session Browser Run, and public-domain restrictions | Rebuilt as a smaller CDP adapter with owner-derived host grants, request interception, page fingerprints, repeat-action blocking, and Live View |
 | NyaNinja | Mission event reducer, Durable Object mission store, idempotency, durable run concepts, progress ledger, and signed evidence ledger | Rebuilt as one conversation-scoped SQLite Durable Object, bounded tool loop, append-only sequence journal, HMAC-signed event chain, and same-run receipt IDs |
 | Serpent | One risk/approval policy, shared budget concepts, and deterministic final answer validation against execution receipts | Rebuilt as typed capability policies and a deterministic truth gate for actions, receipt references, quotations, URLs, and page counts. Daily cost accounting and external approvals remain deferred |
-| Serpent Omega | Independent MetaCritic, child-process environment allowlist, command guard, and restore-on-regression ideas | Reserved for the future code-workspace engine. It should review proposed diffs and tests independently; it is not a browser permission system |
+| Serpent Omega | Independent MetaCritic, child-process environment allowlist, command guard, and restore-on-regression ideas | The independent, tool-less MetaCritic now reviews each browser mission outcome against same-run receipts. Diff/test regression review, command guards, and restore-on-regression remain reserved for the isolated code-workspace engine; MetaCritic is not a browser permission system |
 | Planka | Detailed CDP interaction, sensitive-field filtering, exact owner intent, page classification, recovery from 404/login/captcha/rate-limit, and compact Swedish progress | Rebuilt first as exact-label browser actions, sensitive control filtering, no-submit policy, scoped network access, and human Live View handoff. Rich recovery classifiers and source-quality evaluation remain next |
 | NinjaBuild | Deterministic plans, file-system jail, proposal digests, exact diffs, owner approval, bounded process execution, and mission continuity | Deferred until Agent gains a project/code workspace. These are the required foundation before any file-writing or terminal capability is exposed |
 
@@ -23,7 +23,7 @@ A tool call is a proposal. Each capability validates its own arguments, host sco
 
 ### Browser evidence is not goal verification
 
-A page observation proves only that a snapshot was captured. A click receipt proves only that the click command returned and a fresh observation followed. Neither proves a purchase, submission, deployment, or the user's larger goal. The current mission status therefore ends at `completed` unless a future task-specific evaluator can independently prove the requested outcome.
+A page observation proves only that a snapshot was captured. A click receipt proves only that the click command returned and a fresh observation followed. Neither proves a purchase, submission, deployment, or the user's larger goal. The current mission status therefore ends at `completed` unless a future task-specific evaluator can independently prove the requested outcome. A separate MetaCritic now checks whether the final claims are consistent with receipts and reports concerns or insufficient evidence, but it is advisory and cannot promote the mission to `verified`.
 
 ### Code editing is a separate capability family
 
