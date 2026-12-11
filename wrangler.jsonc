@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "agent",
+  "workers_dev": false,
   "routes": [{ "pattern": "agent.cryptchat.chat", "custom_domain": true }],
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-10",
