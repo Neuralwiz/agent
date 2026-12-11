@@ -7,13 +7,15 @@ type ClaimRule = { category:string; pattern:RegExp; tools:string[] };
 
 const RULES: ClaimRule[] = [
   { category:"browser_open", pattern:/\b(?:i (?:have )?(?:opened|visited|navigated to|went to|accessed)|jag (?:har )?(?:öppnat|besökt|gått till|navigerat till))\b/i, tools:["browser_open"] },
-  { category:"browser_read", pattern:/\b(?:i (?:have )?(?:read|reviewed|inspected|examined)|jag (?:har )?(?:läst|granskat|undersökt|inspekterat))\b/i, tools:["browser_open","browser_observe"] },
+  { category:"browser_read", pattern:/\b(?:i (?:have )?(?:read|reviewed|inspected|examined)|jag (?:har )?(?:läst|granskat|undersökt|inspekterat))\b/i, tools:["browser_open","browser_observe","browser_click","browser_scroll","browser_back","browser_fill"] },
   { category:"browser_click", pattern:/\b(?:i (?:have )?clicked|jag (?:har )?klickat)\b/i, tools:["browser_click"] },
   { category:"browser_fill", pattern:/\b(?:i (?:have )?(?:filled|entered|typed)|jag (?:har )?(?:fyllt i|skrivit in|angett))\b/i, tools:["browser_fill"] },
   { category:"browser_findings", pattern:/\b(?:i found|i identified|jag hittade|jag identifierade|the page shows|sidan visar)\b/i, tools:["browser_open","browser_observe","browser_click","browser_fill"] },
   { category:"web_search", pattern:/\b(?:i (?:have )?searched|i googled|jag (?:har )?sökt|jag googlade)\b/i, tools:["web_search"] },
   { category:"verification", pattern:/\b(?:i (?:have )?(?:verified|confirmed|tested|proved)|jag (?:har )?(?:verifierat|bekräftat|testat|bevisat))\b/i, tools:["mission_verify"] },
-  { category:"external_action", pattern:/\b(?:i (?:have )?(?:sent|submitted|published|posted|paid|purchased|ordered|deleted|deployed)|jag (?:har )?(?:skickat|skickat in|publicerat|postat|betalat|köpt|beställt|raderat|deployat))\b/i, tools:[] }
+  { category:"identity_action", pattern:/\b(?:i (?:have )?(?:logged in|signed in|authenticated)|jag (?:har )?(?:loggat in|autentiserat mig))\b/i, tools:[] },
+  { category:"mutation", pattern:/\b(?:i (?:have )?(?:changed|updated|saved|edited|fixed|repaired|modified)|jag (?:har )?(?:ändrat|uppdaterat|sparat|redigerat|fixat|reparerat))\b/i, tools:["workspace_write"] },
+  { category:"external_action", pattern:/\b(?:i (?:have )?(?:sent|submitted|published|posted|paid|purchased|ordered|deleted|deployed|accepted|agreed)|jag (?:har )?(?:skickat|skickat in|publicerat|postat|betalat|köpt|beställt|raderat|deployat|godkänt|accepterat))\b/i, tools:[] }
 ];
 
 
