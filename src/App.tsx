@@ -15,7 +15,12 @@ function readableError(code: string) {
     JOURNAL_SIGNING_KEY_NOT_CONFIGURED: "The conversation journal is not configured on the server. The owner needs to check the Agent Worker secret.",
     JOURNAL_INTEGRITY_FAILED: "The conversation history failed its integrity check. No new answer was accepted.",
     JOURNAL_REVIEW_REQUIRED: "This conversation has reached its journal review limit. Start a new conversation to continue.",
-    MODEL_NOT_CONFIGURED: "The AI model connection is not configured.",
+    MODEL_NOT_CONFIGURED: "The AI model connection is not configured. The owner needs to check the model gateway key.",
+    MODEL_AUTH_FAILED: "The model provider rejected the API key. The owner needs to check the xAI key used by the model gateway.",
+    MODEL_RATE_LIMITED: "The model provider is rate-limiting requests. Wait a moment and retry.",
+    MODEL_TIMEOUT: "The model took too long to answer. The turn was stopped safely; please retry.",
+    MODEL_RESPONSE_EMPTY: "The model provider returned an empty response. Please retry.",
+    MODEL_UPSTREAM_UNAVAILABLE: "The model provider could not be reached. Please retry in a moment.",
     MODEL_UPSTREAM_FAILED: "The AI service did not return a usable response. Please retry in a moment.",
     MISSION_ALREADY_RUNNING: "This conversation is already processing a message. Wait for it to finish, then retry.",
     MISSION_ACTION_BUDGET_EXCEEDED: "The task reached its safe action limit before it could finish.",
@@ -159,6 +164,9 @@ export default function App() {
         const data = await response.json().catch(() => ({ error: "REQUEST_FAILED" }));
         throw new Error(String(data.error || "REQUEST_FAILED"));
       }
+      let receivedAssistant = false;
+      let receivedError = false;
+      let receivedCancelled = false;
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -171,13 +179,35 @@ export default function App() {
         for (const frame of frames) {
           const data = frame.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
           if (!data) continue;
-          try { handleEvent(JSON.parse(data) as AgentEvent); } catch { /* ignore malformed frames */ }
+          try {
+            const parsed = JSON.parse(data) as AgentEvent;
+            if (parsed.kind === "assistant.message" && typeof parsed.payload?.text === "string" && parsed.payload.text.trim()) receivedAssistant = true;
+            if (parsed.kind === "mission.error") receivedError = true;
+            if (parsed.kind === "mission.finished" && parsed.payload?.status === "cancelled") receivedCancelled = true;
+            handleEvent(parsed);
+          } catch { /* ignore malformed frames */ }
         }
       }
       buffer += decoder.decode();
       if (buffer.trim()) {
         const data = buffer.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
-        if (data) { try { handleEvent(JSON.parse(data) as AgentEvent); } catch { /* ignore malformed final frame */ } }
+        if (data) {
+          try {
+            const parsed = JSON.parse(data) as AgentEvent;
+            if (parsed.kind === "assistant.message" && typeof parsed.payload?.text === "string" && parsed.payload.text.trim()) receivedAssistant = true;
+            if (parsed.kind === "mission.error") receivedError = true;
+            if (parsed.kind === "mission.finished" && parsed.payload?.status === "cancelled") receivedCancelled = true;
+            handleEvent(parsed);
+          } catch { /* ignore malformed final frame */ }
+        }
+      }
+      if (!receivedAssistant && !receivedError && !receivedCancelled) {
+        setMessages(previous => [...previous, {
+          id:id(),
+          role:"assistant",
+          text:"The connection ended before Agent returned a response. The task was not confirmed as complete. Please retry.",
+          status:"failed"
+        }]);
       }
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
