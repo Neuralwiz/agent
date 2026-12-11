@@ -50,7 +50,7 @@ export default function App() {
   const handleEvent = (event: AgentEvent) => {
     const payload = event.payload || {};
     if (event.kind === "activity") {
-      setActivities(previous => [...previous, { id: id(), label: String(payload.label || "Working"), detail: payload.detail ? String(payload.detail) : undefined }].slice(-6));
+      setActivities(previous => [...previous, { id: id(), label: String(payload.label || "Working"), detail: payload.detail ? String(payload.detail) : undefined }].slice(-8));
     } else if (event.kind === "assistant.message") {
       setMessages(previous => [...previous, { id: id(), role: "assistant", text: String(payload.text || ""), status: String(payload.status || "completed") }]);
       setActivities([]);
@@ -138,12 +138,12 @@ export default function App() {
         </button>
       </header>
 
-      <main className="thread" ref={endRef}>
+      <main className="thread">
         {messages.length === 0 && !busy && (
           <div className="empty">
             <div className="empty-mark">✦</div>
             <h1>What should I do?</h1>
-            <p>Research, browse, or run commands. I only report what I can verify.</p>
+            <p>Research, browse, or run commands.<br />I only report what I can verify.</p>
           </div>
         )}
 
@@ -154,11 +154,11 @@ export default function App() {
         ))}
 
         {activities.length > 0 && (
-          <div className="activity">
-            {activities.map(a => (
-              <div key={a.id} className="activity-item">
-                <span className="dot" />
-                <span>{a.label}{a.detail ? " · " + a.detail : ""}</span>
+          <div className="run">
+            {activities.map((a, i) => (
+              <div key={a.id} className={"run-step" + (i === activities.length - 1 ? " current" : "")}>
+                <span className="run-dot" />
+                <span className="run-text">{a.label}{a.detail ? " · " + a.detail : ""}</span>
               </div>
             ))}
           </div>
