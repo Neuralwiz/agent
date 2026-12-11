@@ -1,0 +1,48 @@
+export interface ToolReceipt {
+  tool: string;
+  status: "ok" | "failed";
+}
+
+type ClaimRule = { category:string; pattern:RegExp; tools:string[] };
+
+const RULES: ClaimRule[] = [
+  { category:"browser_open", pattern:/\b(?:i (?:have )?(?:opened|visited|navigated to|went to|accessed)|jag (?:har )?(?:öppnat|besökt|gått till|navigerat till))\b/i, tools:["browser_open"] },
+  { category:"browser_read", pattern:/\b(?:i (?:have )?(?:read|reviewed|inspected|examined)|jag (?:har )?(?:läst|granskat|undersökt|inspekterat))\b/i, tools:["browser_open","browser_observe"] },
+  { category:"browser_click", pattern:/\b(?:i (?:have )?clicked|jag (?:har )?klickat)\b/i, tools:["browser_click"] },
+  { category:"browser_fill", pattern:/\b(?:i (?:have )?(?:filled|entered|typed)|jag (?:har )?(?:fyllt i|skrivit in|angett))\b/i, tools:["browser_fill"] },
+  { category:"browser_findings", pattern:/\b(?:i found|i identified|jag hittade|jag identifierade|the page shows|sidan visar)\b/i, tools:["browser_open","browser_observe","browser_click","browser_fill"] },
+  { category:"web_search", pattern:/\b(?:i (?:have )?searched|i googled|jag (?:har )?sökt|jag googlade)\b/i, tools:["web_search"] },
+  { category:"verification", pattern:/\b(?:i (?:have )?(?:verified|confirmed|tested|proved)|jag (?:har )?(?:verifierat|bekräftat|testat|bevisat))\b/i, tools:["mission_verify"] },
+  { category:"external_action", pattern:/\b(?:i (?:have )?(?:sent|submitted|published|posted|paid|purchased|ordered|deleted|deployed)|jag (?:har )?(?:skickat|skickat in|publicerat|postat|betalat|köpt|beställt|raderat|deployat))\b/i, tools:[] }
+];
+
+const NEGATION = /\b(?:not|never|no longer|did(?: not|n't)|have(?: not|n't)|has(?: not|n't)|cannot|can't|could not|couldn't|inte|aldrig|ännu inte|inte ännu|kunde inte|har inte|ska inte)\b/i;
+
+function supported(rule: ClaimRule, receipts: ToolReceipt[]): boolean {
+  return rule.tools.length > 0 && receipts.some(receipt => receipt.status === "ok" && rule.tools.includes(receipt.tool));
+}
+
+/** Strip only explicit unsupported action claims; questions, offers and negations remain conversational. */
+export function validateAnswer(answer: string, receipts: ToolReceipt[]): { answer:string; violations:string[] } {
+  const clean = String(answer || "").replace(/```[\s\S]*?```/g, "[code omitted]");
+  const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const kept:string[] = [];
+  const violations:string[] = [];
+  for (const sentence of sentences) {
+    if (sentence.trim().startsWith(">") || NEGATION.test(sentence)) {
+      kept.push(sentence);
+      continue;
+    }
+    const rule = RULES.find(candidate => candidate.pattern.test(sentence));
+    if (!rule || supported(rule,receipts)) kept.push(sentence);
+    else violations.push(rule.category);
+  }
+  if (!violations.length) return { answer:clean.trim(), violations };
+  const safe = kept.join(" ").trim();
+  return {
+    answer: safe
+      ? safe + " I have removed action claims that this run could not substantiate."
+      : "I can't substantiate that action from this run. The available browser evidence is incomplete.",
+    violations:[...new Set(violations)]
+  };
+}
