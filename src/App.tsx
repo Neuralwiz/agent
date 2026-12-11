@@ -10,9 +10,15 @@ type BrowserPage = { url: string; title: string; excerpt: string; controls: stri
 const id = () => crypto.randomUUID().replace(/-/g, "");
 const conversation = () => {
   const key = "agent.conversation.v1";
-  let value = sessionStorage.getItem(key);
-  if (!value) { value = id(); sessionStorage.setItem(key, value); }
-  return value;
+  try {
+    let value = localStorage.getItem(key);
+    if (!value) { value = id(); localStorage.setItem(key, value); }
+    return value;
+  } catch {
+    let value = sessionStorage.getItem(key);
+    if (!value) { value = id(); sessionStorage.setItem(key, value); }
+    return value;
+  }
 };
 
 function renderMarkdown(text: string) {
@@ -158,7 +164,7 @@ export default function App() {
 
   const newConversation = () => {
     const next = id();
-    sessionStorage.setItem("agent.conversation.v1", next);
+    try { localStorage.setItem("agent.conversation.v1", next); } catch { sessionStorage.setItem("agent.conversation.v1", next); }
     setConversationId(next);
     setMessages([]);
     setActivities([]);
