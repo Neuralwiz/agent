@@ -1,2 +1,2 @@
-AGENT_OWNER_TOKEN=
 AGENT_JOURNAL_KEY=replace-with-at-least-32-random-characters
+AGENT_LOCAL_DEV=1
