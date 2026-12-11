@@ -31,3 +31,10 @@ jobs:
         run: |
           response="$(curl --fail --silent --show-error --retry 8 --retry-delay 5 --retry-connrefused https://agent.cryptchat.chat/api/health)"
           node -e 'const value = JSON.parse(process.argv[1]); if (value.ok !== true || value.product !== "agent" || value.browserRun !== true || value.modelGateway !== true) { console.error(value); process.exit(1); }' "$response"
+      - name: Verify the browser shell is protected by Cloudflare Access
+        run: |
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://agent.cryptchat.chat/)"
+          case "$status" in
+            302|403) echo "Cloudflare Access is enforcing the owner session ($status)." ;;
+            *) echo "Expected an Access challenge, got HTTP $status."; exit 1 ;;
+          esac
