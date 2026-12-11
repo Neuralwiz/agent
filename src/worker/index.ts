@@ -22,7 +22,7 @@ export { AgentSession };
 export default {
   async fetch(request: Request, env: AgentEnv): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/api/health") return json(200,{ ok:true, product:"agent", browserRun:!!env.BROWSER, modelGateway:!!env.NINJA_MODEL });
+    if (url.pathname === "/api/health") return json(200,{ ok:true, product:"agent", browserRun:!!env.BROWSER, modelGateway:!!env.MODEL_GATEWAY });
     if (url.pathname.startsWith("/api/")) {
       const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i,"") || "";
       if (!env.AGENT_OWNER_TOKEN || env.AGENT_OWNER_TOKEN.length < 32) return json(503,{error:"OWNER_TOKEN_NOT_CONFIGURED"});
