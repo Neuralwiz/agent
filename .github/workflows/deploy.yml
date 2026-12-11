@@ -1,0 +1,44 @@
+name: Deploy Agent to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck and build
+        run: npm run build
+      - name: Deploy Worker and runtime secrets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+          secrets: |
+            XAI_API_KEY
+            AGENT_OWNER_TOKEN
+            AGENT_JOURNAL_KEY
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          AGENT_OWNER_TOKEN: ${{ secrets.AGENT_OWNER_TOKEN }}
+          AGENT_JOURNAL_KEY: ${{ secrets.AGENT_JOURNAL_KEY }}
