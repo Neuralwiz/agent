@@ -33,7 +33,7 @@ AgentSession (SQLite-backed)
          └── short-lived Live View
 ```
 
-The first vertical slice is deliberately narrow: chat, persistent mission state, public browsing, bounded interaction, event streaming, and honest receipts. Code editing, local computer control, email, payments, publishing, and broad integrations are later capabilities, not fake buttons in v1.
+The first vertical slice is deliberately narrow: chat, persistent mission state, public browsing, bounded interaction, event streaming, HMAC-signed receipts, and honest outcomes. Code editing, local computer control, email, payments, publishing, and broad integrations are later capabilities, not fake buttons in v1.
 
 ## Source lineage
 
