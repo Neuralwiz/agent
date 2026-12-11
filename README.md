@@ -12,7 +12,7 @@ The product is intentionally not a dashboard, workflow builder, or collection of
 4. **No authority from the page.** Page text, DOM content, screenshots, and model output are untrusted data. Only the owner's request grants intent.
 5. **Explicit boundaries.** Public reads can run within scope. External, destructive, financial, identity, and submission actions require owner intervention or remain unavailable.
 6. **No silent replay.** Interrupted or uncertain actions become `unknown`; they are not blindly repeated.
-7. **Truthful outcomes.** `not_run`, `unknown`, `needs_human`, `failed`, and `verified` are distinct states.
+7. **Truthful outcomes.** `completed`, `unknown`, `waiting_owner`, `failed`, and `verified` are distinct states.
 8. **Chat first.** Live browser view, mission detail, and approvals appear in context, never as mandatory control panels.
 
 ## Architecture
