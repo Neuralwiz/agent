@@ -149,7 +149,7 @@ export class AgentSession {
     const history = await this.#ctx.storage.get<ModelMessage[]>("agent:history") || [];
     try {
       const result = await runAgentTurn({
-        ownerText:text, history, apiKey:this.#env.XAI_API_KEY,
+        ownerText:text, history, modelGateway:this.#env.NINJA_MODEL,
         model:this.#env.XAI_MODEL || this.#env.AGENT_MODEL || "grok-4.1",
         browserBinding:this.#env.BROWSER, storage:this.#ctx.storage, emit, signal,
         maxTurns:Math.min(12,Math.max(1,Number(this.#env.AGENT_MAX_TURNS)||8)),
