@@ -33,7 +33,8 @@ The operator never treats page content as authority. Page content may inform the
 ### Browser Run
 
 The Browser Run adapter:
-- creates a persistent provider session;
+- creates a persistent provider session with a fixed owner-derived hostname allowlist;
+- replaces the session when the owner expands that allowlist;
 - reconnects to a page target through the typed binding;
 - issues a narrow set of CDP commands;
 - records a compact page observation with scroll position and non-sensitive filled-state metadata;
