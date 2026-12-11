@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { assertHostAllowed, assertReadOnlyAction, classifyAction, normalizePublicUrl, sanitizeUntrustedText } from "../src/core/security";
+
+describe("Agent security boundary", () => {
+  it("accepts public HTTP(S) addresses and removes fragments", () => {
+    expect(normalizePublicUrl("https://example.com/path?q=1#secret").hash).toBe("");
+    expect(() => normalizePublicUrl("file:///etc/passwd")).toThrow("URL_SCHEME_BLOCKED");
+  });
+  it("blocks private and credential-bearing destinations", () => {
+    for (const url of ["http://localhost", "http://127.0.0.1", "http://192.168.1.2", "https://user:pass@example.com"]) {
+      expect(() => normalizePublicUrl(url)).toThrow();
+    }
+  });
+  it("enforces owner-scoped host allowlists", () => {
+    expect(() => assertHostAllowed(new URL("https://sub.example.com"), ["example.com"])).not.toThrow();
+    expect(() => assertHostAllowed(new URL("https://other.com"), ["example.com"])).toThrow("BROWSER_HOST_OUT_OF_SCOPE");
+  });
+  it("classifies consequential controls conservatively", () => {
+    expect(classifyAction("Continue reading", "click")).toBe("read");
+    expect(classifyAction("Submit application", "click")).toBe("external");
+    expect(classifyAction("Delete account", "click")).toBe("destructive");
+    expect(() => assertReadOnlyAction("Pay now", "click")).toThrow();
+  });
+  it("redacts common secrets and identifiers from page text", () => {
+    expect(sanitizeUntrustedText("Bearer abcdefghijklmnop token xai-abcdefghijklmnop").includes("abcdefghijklmnop")).toBe(false);
+  });
+});
