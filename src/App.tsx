@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck } from "lucide-react";
+import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck, Sparkles, Command, Search, ArrowUpRight } from "lucide-react";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; status?: string; review?: string };
 type Activity = { id: string; label: string; detail?: string };
@@ -255,18 +255,26 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <div className="brand">Agent</div>
-        <button className="icon-btn" onClick={newConversation} aria-label="New conversation">
-          <Plus size={18} strokeWidth={1.6} />
-        </button>
+        <a className="brand-lockup" href="/" aria-label="Agent home">
+          <span className="brand-mark"><Sparkles size={17} strokeWidth={1.8} /></span>
+          <span className="brand-copy"><strong>agent</strong><small>WEB OPERATOR</small></span>
+        </a>
+        <div className="top-actions">
+          <span className="connection-state"><i /> SYSTEM READY</span>
+          <span className="top-divider" />
+          <button className="icon-btn new-chat" onClick={newConversation} aria-label="New conversation" title="New conversation">
+            <Plus size={17} strokeWidth={1.8} /><span>New chat</span>
+          </button>
+        </div>
       </header>
 
       <main className="thread">
         {messages.length === 0 && !busy && (
           <div className="empty">
-            <div className="empty-mark">✦</div>
-            <h1>What should I do?</h1>
-            <p>Research, browse, or run commands.<br />I only report what I can verify.</p>
+            <div className="empty-mark"><Sparkles size={25} strokeWidth={1.5} /></div>
+            <div className="empty-eyebrow"><span /> YOUR PERSONAL WEB OPERATOR</div>
+            <h1>Where should<br /><em>we start?</em></h1>
+            <p>Research the web. Understand what matters.<br className="desktop-break" /> Take action with clarity and control.</p>
             <div className="suggestions">
               {suggestions.map(s => (
                 <button key={s} className="suggestion" onClick={() => { setDraft(s); composerRef.current?.focus(); }}>
@@ -331,6 +339,7 @@ export default function App() {
 
       <footer className="composer">
         <form onSubmit={send}>
+          <div className="composer-topline"><span><Command size={11} /> ASK AGENT</span><span>ENTER TO SEND <kbd>↵</kbd></span></div>
           <textarea
             ref={composerRef}
             value={draft}
@@ -350,6 +359,7 @@ export default function App() {
             </button>
           )}
         </form>
+        <div className="composer-footnote"><ShieldCheck size={11} /> Private session <span>·</span> You stay in control</div>
       </footer>
     </div>
   );
