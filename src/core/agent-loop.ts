@@ -161,5 +161,9 @@ export async function runAgentTurn(input: {
   } else {
     answer = checked.answer;
   }
+  const lastMessage = messages[messages.length - 1];
+  if (lastMessage?.role === "assistant" && !lastMessage.tool_calls) {
+    messages[messages.length - 1] = { ...lastMessage, content:answer };
+  }
   return { answer, messages, status };
 }
