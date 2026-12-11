@@ -5,7 +5,8 @@
 - [x] Chat-first React shell
 - [x] Owner-token boundary for the single-owner bootstrap
 - [x] Conversation-scoped Durable Object
-- [x] Durable, digest-chained event journal
+- [x] Durable, HMAC-signed digest-chained event journal
+- [x] Browser progress fingerprints and repeated-action stagnation guard
 - [x] Bounded tool-calling loop
 - [x] Browser Run session and CDP adapter
 - [x] Owner-derived host scope
