@@ -45,6 +45,13 @@ export default function App() {
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
+    const textarea = composerRef.current;
+    if (!textarea) return;
+    textarea.style.height = "0px";
+    textarea.style.height = Math.min(textarea.scrollHeight, 160) + "px";
+  }, [draft]);
+
+  useEffect(() => {
     let active = true;
     void fetch("/api/events?conversation=" + encodeURIComponent(conversationId))
       .then(async response => {
@@ -212,7 +219,7 @@ export default function App() {
         ))}
 
         {activities.length > 0 && (
-          <div className="run">
+          <div className="run" role="status" aria-live="polite" aria-label="Agent activity">
             {activities.map((a, i) => (
               <div key={a.id} className={"run-step" + (i === activities.length - 1 ? " current" : "")}>
                 <span className="run-dot" />
@@ -239,7 +246,7 @@ export default function App() {
           </aside>
         )}
 
-        {notice && <div className="notice">{notice}</div>}
+        {notice && <div className="notice" role="alert">{notice}</div>}
         <div ref={endRef} />
       </main>
 
@@ -250,6 +257,7 @@ export default function App() {
             value={draft}
             onChange={e => setDraft(e.target.value)}
             placeholder="Message Agent…"
+            aria-label="Message Agent"
             rows={1}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
           />
