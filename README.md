@@ -11,9 +11,9 @@ The product is intentionally not a dashboard, workflow builder, or collection of
 3. **Observe → decide → act → re-observe.** Every meaningful action is followed by a fresh observation. A click is not proof of success.
 4. **No authority from the page.** Page text, DOM content, screenshots, and model output are untrusted data. Only the owner's request grants intent.
 5. **Explicit boundaries.** Public reads can run within scope. External, destructive, financial, identity, and submission actions require owner intervention or remain unavailable.
-6. **No silent replay.** Interrupted or uncertain turns are not blindly re-executed; they must be reconciled before retry.
+6. **No silent replay.** Duplicate turn IDs are rejected. An interrupted run is never silently replayed; durable takeover and reconciliation are still pending.
 7. **Truthful outcomes.** `completed`, `unknown`, `waiting_owner`, `failed`, and `verified` are distinct states.
-8. **Chat first.** Live browser view, mission detail, and approvals appear in context, never as mandatory control panels.
+8. **Chat first.** Live browser view and mission detail appear in context, never as mandatory control panels. Approval UI is a later capability; consequential actions stay unavailable in v1.
 
 ## Architecture
 
