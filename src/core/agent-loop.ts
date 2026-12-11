@@ -64,6 +64,7 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      guardRepeatedAction("open:"+string(args.url));
       const result = await browser.open(string(args.url));
       await input.emit("activity", { label: "Opened a public page", detail: new URL(result.observation.url).hostname });
       if (result.liveViewUrl) await input.emit("browser.state", { phase:"live", liveViewUrl:result.liveViewUrl, expiresInSeconds:60 });
