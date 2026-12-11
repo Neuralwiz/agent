@@ -31,7 +31,7 @@ export default {
       if (typeof conversationId !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(conversationId)) return json(400,{error:"CONVERSATION_ID_INVALID"});
       const id = env.SESSIONS.idFromName("owner:" + conversationId);
       const stub = env.SESSIONS.get(id);
-      const path = url.pathname === "/api/turn" ? "/turn" : url.pathname === "/api/events" ? "/events" : url.pathname === "/api/state" ? "/state" : null;
+      const path = url.pathname === "/api/turn" ? "/turn" : url.pathname === "/api/cancel" ? "/cancel" : url.pathname === "/api/events" ? "/events" : url.pathname === "/api/state" ? "/state" : null;
       if (!path) return json(404,{error:"NOT_FOUND"});
       const target = new URL(path,"https://agent-session.invalid");
       if (path === "/events") target.search = url.search;
