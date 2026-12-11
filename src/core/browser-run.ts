@@ -19,6 +19,7 @@ export interface BrowserRunOptions {
 
 const SESSION_KEY = "agent:browser-session:v1";
 const SESSION_HOSTS_KEY = "agent:browser-session-hosts:v1";
+const SELECTED_TAB_KEY = "agent:browser-selected-tab:v1";
 const OBSERVE_SCRIPT = `(() => {
   const visible = (e) => { const r=e.getBoundingClientRect(), s=getComputedStyle(e); return r.width>1 && r.height>1 && s.display!=="none" && s.visibility!=="hidden"; };
   const clean = (s) => String(s||"").replace(/\\s+/g," ").trim().slice(0,120);
@@ -61,7 +62,9 @@ export class BrowserRunClient {
 
   async #connect<T>(sessionId: string, operation: (socket: WebSocket) => Promise<T>): Promise<T> {
     const targets = await this.#binding.devtools.listTargets(sessionId);
-    const target = targets.find(item => item.type === "page");
+    const selectedTargetId = await this.#storage.get(SELECTED_TAB_KEY);
+    const target = (typeof selectedTargetId === "string" ? targets.find(item => item.type === "page" && item.id === selectedTargetId) : undefined)
+      || targets.find(item => item.type === "page");
     if (!target) throw new Error("BROWSER_PAGE_TARGET_UNAVAILABLE");
     const connection = await this.#binding.connectSession(sessionId, { targetId: target.id });
     const response = await connection.webSocket.fetch("https://browser-binding.invalid", { headers: { Upgrade: "websocket" } }) as SocketResponse;
@@ -286,11 +289,41 @@ export class BrowserRunClient {
     return this.observe();
   }
 
+  async listTabs(): Promise<Array<{ id:string; title:string; url:string; active:boolean }>> {
+    const sessionId = await this.#sessionId();
+    if (!sessionId) throw new Error("BROWSER_SESSION_NOT_STARTED");
+    const selectedTargetId = await this.#storage.get(SELECTED_TAB_KEY);
+    const targets = await this.#binding.devtools.listTargets(sessionId);
+    return targets.filter(target => target.type === "page" && typeof target.url === "string").flatMap(target => {
+      try {
+        const url = normalizePublicUrl(target.url || "");
+        assertHostAllowed(url, this.#allowedHosts);
+        return [{
+          id:target.id,
+          title:sanitizeUntrustedText(target.title || url.hostname, 120),
+          url:url.origin + url.pathname,
+          active:target.id === selectedTargetId
+        }];
+      } catch {
+        return [];
+      }
+    }).slice(0, 12);
+  }
+
+  async selectTab(targetId: string): Promise<BrowserObservation> {
+    if (!targetId || targetId.length > 200) throw new Error("BROWSER_TAB_ID_INVALID");
+    const tabs = await this.listTabs();
+    if (!tabs.some(tab => tab.id === targetId)) throw new Error("BROWSER_TAB_NOT_AVAILABLE");
+    await this.#storage.put(SELECTED_TAB_KEY, targetId);
+    return this.observe();
+  }
+
   async close(): Promise<void> {
     const sessionId = await this.#sessionId();
     if (!sessionId) return;
     await this.#binding.closeSession(sessionId);
     await this.#storage.put(SESSION_KEY, null);
     await this.#storage.put(SESSION_HOSTS_KEY, []);
+    await this.#storage.put(SELECTED_TAB_KEY, null);
   }
 }
