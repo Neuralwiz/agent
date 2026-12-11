@@ -63,6 +63,8 @@ Configure server-side secrets before enabling model-backed turns:
 npx wrangler secret put XAI_API_KEY
 npx wrangler secret put AGENT_OWNER_TOKEN
 npx wrangler secret put AGENT_JOURNAL_KEY
+# Generate a strong 32-byte value locally with Node 24:
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 # Optional override if the model name differs in your xAI account:
 npx wrangler secret put XAI_MODEL
 ```
