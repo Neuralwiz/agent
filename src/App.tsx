@@ -140,9 +140,9 @@ export default function App() {
       {messages.length === 0 ? <div className="welcome">
         <div className="eyebrow"><span className="eyebrow-line"/> YOUR WEB OPERATOR</div>
         <h1>What should I<br/><span>take care of?</span></h1>
-        <p>Research, navigate and get real work done on the web.<br/>One conversation. One capable operator.</p>
+        <p>Inspect public websites, navigate within them and make sense of what matters.<br/>One conversation. One capable operator.</p>
         <div className="suggestions">
-          {["Open example.com and summarize the homepage","Read a public article and extract the key points","Inspect a website I share and find usability issues"].map(item=><button key={item} onClick={()=>setDraft(item)}>{item}<ArrowUp size={14}/></button>)}
+          {["Open example.com and summarize the homepage","Read an article URL I share and extract the key points","Inspect a website I share and find usability issues"].map(item=><button key={item} onClick={()=>setDraft(item)}>{item}<ArrowUp size={14}/></button>)}
         </div>
       </div> : <div className="message-list">
         {messages.map(message=><article key={message.id} className={"message "+message.role}>
