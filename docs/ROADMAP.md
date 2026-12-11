@@ -25,6 +25,7 @@
 - [ ] Navigation wait strategy based on lifecycle and stable DOM
 - [ ] Screenshot evidence and visual state comparison
 - [ ] Session expiry/reconnect tests
+- [ ] Continuous method-level network enforcement between CDP operations (persistent connection or a verified egress design)
 - [ ] Browser run lease and recovery after Durable Object restart
 - [ ] Per-mission and per-day cost ceilings
 
