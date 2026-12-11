@@ -139,9 +139,13 @@ export async function runAgentTurn(input: {
     answer = "I reached the current execution limit before I could finish. The work is not marked as verified.";
     status = "unknown";
   }
-  if (status === "completed" && !lastObservation && hosts.length === 0 && /\b(go to|open|visit|browse|look at|undersök|öppna|besök|kolla)\b/i.test(input.ownerText)) {
+  const requiresBrowser = /\b(go to|open|visit|browse|look at|research|search|compare|website|webpage|inspect|review|analy[sz]e|undersök|öppna|besök|kolla|jämför|sök)\b/i.test(input.ownerText);
+  if (status === "completed" && requiresBrowser && hosts.length === 0) {
     status = "waiting_owner";
-    answer = "I need a public website address before I can start the browser session. Send the URL you want me to use.";
+    answer = "I need the public website address before I can inspect it. Send the URL you want me to use.";
+  } else if (status === "completed" && requiresBrowser && !lastObservation) {
+    status = "unknown";
+    answer = "I could not capture a reliable page observation, so I am not claiming that I inspected the website. The browser result needs another attempt.";
   }
   return { answer, messages, status };
 }
