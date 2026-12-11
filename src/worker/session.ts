@@ -95,21 +95,35 @@ export class AgentSession {
     if (this.#active) return Response.json({ error:"MISSION_ALREADY_RUNNING" }, { status:409 });
     const abortController = new AbortController();
     const stream = new ReadableStream<Uint8Array>({
-      start: controller => {
+      start: async controller => {
         const encoder = new TextEncoder();
         const push = (event: StreamEvent) => {
-          try { controller.enqueue(encoder.encode(`id: ${event.seq}\nevent: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`)); } catch { /* disconnected subscriber; journal remains durable */ }
+          try { controller.enqueue(encoder.encode(`id: ${event.seq}\\nevent: ${event.kind}\\ndata: ${JSON.stringify(event)}\\n\\n`)); } catch { /* disconnected subscriber; journal remains durable */ }
         };
         this.#active = true;
         this.#abortController = abortController;
-        void this.#run(request, push, abortController.signal).catch(async error => {
-          const event = await this.#append("mission.error", { code:safeCode(error) });
-          push(event);
-        }).finally(() => {
+        const heartbeat = setInterval(() => {
+          try { controller.enqueue(encoder.encode(": keepalive\\n\\n")); } catch { /* disconnected subscriber */ }
+        }, 15_000);
+        try {
+          // Keep the Durable Object request alive for the entire asynchronous turn.
+          // Detaching this promise lets the response stream close before the model replies.
+          await this.#run(request, push, abortController.signal);
+        } catch (error) {
+          const code = safeCode(error);
+          try {
+            const event = await this.#append("mission.error", { code });
+            push(event);
+          } catch {
+            // Even journal failures must reach the connected client as a terminal event.
+            push({ id:uuid(), seq:0, kind:"mission.error", at:new Date().toISOString(), payload:{ code:"JOURNAL_WRITE_FAILED" } });
+          }
+        } finally {
+          clearInterval(heartbeat);
           this.#active = false;
           this.#abortController = null;
           try { controller.close(); } catch { /* client disconnected */ }
-        });
+        }
       }
     });
     return new Response(stream, { headers:{
