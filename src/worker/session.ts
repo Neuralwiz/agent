@@ -25,6 +25,7 @@ export class AgentSession {
   readonly #ctx: DurableState;
   readonly #env: AgentEnv;
   #active = false;
+  #abortController: AbortController | null = null;
 
   constructor(ctx: DurableState, env: AgentEnv) {
     this.#ctx = ctx;
@@ -38,18 +39,28 @@ export class AgentSession {
       digest TEXT NOT NULL,
       previous_digest TEXT
     )`);
+    ctx.storage.sql.exec(`CREATE TRIGGER IF NOT EXISTS mission_events_no_update
+      BEFORE UPDATE ON mission_events BEGIN SELECT RAISE(ABORT, 'MISSION_JOURNAL_APPEND_ONLY'); END`);
+    ctx.storage.sql.exec(`CREATE TRIGGER IF NOT EXISTS mission_events_no_delete
+      BEFORE DELETE ON mission_events BEGIN SELECT RAISE(ABORT, 'MISSION_JOURNAL_APPEND_ONLY'); END`);
   }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/events") {
-      const after = Math.max(0, Number(url.searchParams.get("after") || 0));
+      const rawAfter = Number(url.searchParams.get("after") || 0);
+      const after = Number.isSafeInteger(rawAfter) && rawAfter >= 0 ? rawAfter : 0;
       const rows = this.#ctx.storage.sql.exec<EventRow>("SELECT * FROM mission_events WHERE seq > ? ORDER BY seq ASC LIMIT 500", after).toArray();
       return Response.json(rows.map(row => ({ ...row, payload: JSON.parse(row.payload) })), { headers: { "cache-control":"no-store" } });
     }
     if (request.method === "GET" && url.pathname === "/state") {
       const state = await this.#ctx.storage.get<Record<string, unknown>>("agent:mission-state");
       return Response.json(state || { status:"idle" }, { headers: { "cache-control":"no-store" } });
+    }
+    if (request.method === "POST" && url.pathname === "/cancel") {
+      if (!this.#abortController || !this.#active) return Response.json({ ok:false, error:"MISSION_NOT_RUNNING" }, { status:409 });
+      this.#abortController.abort();
+      return Response.json({ ok:true, status:"cancellation_requested" }, { headers:{"cache-control":"no-store"} });
     }
     if (request.method === "POST" && url.pathname === "/turn") return this.#turn(request);
     return Response.json({ error:"NOT_FOUND" }, { status:404 });
@@ -70,6 +81,7 @@ export class AgentSession {
 
   #turn(request: Request): Response {
     if (this.#active) return Response.json({ error:"MISSION_ALREADY_RUNNING" }, { status:409 });
+    const abortController = new AbortController();
     const stream = new ReadableStream<Uint8Array>({
       start: controller => {
         const encoder = new TextEncoder();
@@ -77,11 +89,13 @@ export class AgentSession {
           try { controller.enqueue(encoder.encode(`id: ${event.seq}\nevent: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`)); } catch { /* disconnected subscriber; journal remains durable */ }
         };
         this.#active = true;
-        void this.#run(request, push).catch(async error => {
+        this.#abortController = abortController;
+        void this.#run(request, push, abortController.signal).catch(async error => {
           const event = await this.#append("mission.error", { code:safeCode(error) });
           push(event);
         }).finally(() => {
           this.#active = false;
+          this.#abortController = null;
           try { controller.close(); } catch { /* client disconnected */ }
         });
       }
@@ -93,7 +107,7 @@ export class AgentSession {
     }});
   }
 
-  async #run(request: Request, push: (event: MissionEvent) => void): Promise<void> {
+  async #run(request: Request, push: (event: MissionEvent) => void, signal: AbortSignal): Promise<void> {
     const body = await request.json() as Partial<TurnBody>;
     const text = typeof body.text === "string" ? body.text.trim() : "";
     const conversationId = typeof body.conversationId === "string" ? body.conversationId : "";
@@ -120,7 +134,7 @@ export class AgentSession {
       const result = await runAgentTurn({
         ownerText:text, history, apiKey:this.#env.XAI_API_KEY,
         model:this.#env.XAI_MODEL || this.#env.AGENT_MODEL || "grok-4.1",
-        browserBinding:this.#env.BROWSER, storage:this.#ctx.storage, emit,
+        browserBinding:this.#env.BROWSER, storage:this.#ctx.storage, emit, signal,
         maxTurns:Math.min(12,Math.max(1,Number(this.#env.AGENT_MAX_TURNS)||8)),
         maxActions:Math.min(24,Math.max(1,Number(this.#env.AGENT_MAX_ACTIONS)||18))
       });
@@ -134,6 +148,13 @@ export class AgentSession {
       await this.#ctx.storage.put(turnKey, { status:"done", firstSeq:first.seq });
     } catch (error) {
       const code = safeCode(error);
+      if (signal.aborted || code === "AGENT_ABORTED") {
+        const nextStatus = transitionMission(state.status, "cancelled");
+        await this.#ctx.storage.put("agent:mission-state", { ...state, status:nextStatus, updatedAt:new Date().toISOString() });
+        await emit("mission.finished", { status:"cancelled", verified:false, note:"The owner stopped this mission." });
+        await this.#ctx.storage.put(turnKey, { status:"cancelled", firstSeq:first.seq });
+        return;
+      }
       const status: MissionStatus = code.includes("UNKNOWN") ? "unknown" : "failed";
       const nextStatus = transitionMission(state.status, status);
       await this.#ctx.storage.put("agent:mission-state", { ...state, status:nextStatus, updatedAt:new Date().toISOString() });
