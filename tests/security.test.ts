@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertHostAllowed, assertReadOnlyAction, classifyAction, normalizePublicUrl, sanitizeUntrustedText } from "../src/core/security";
+import { assertHostAllowed, assertReadOnlyAction, classifyAction, explicitHostsFromOwnerText, normalizePublicUrl, sanitizeUntrustedText } from "../src/core/security";
 
 describe("Agent security boundary", () => {
   it("accepts public HTTP(S) addresses and removes fragments", () => {
@@ -11,14 +11,14 @@ describe("Agent security boundary", () => {
       expect(() => normalizePublicUrl(url)).toThrow();
     }
   });
-  it("enforces owner-scoped host allowlists", () => {
+  it("derives browser host grants only from owner-authored URLs", () => {\n    expect(explicitHostsFromOwnerText("Inspect https://example.com/products and www.example.org")).toEqual(["example.com","www.example.org"]);\n  });\n  it("enforces owner-scoped host allowlists", () => {
     expect(() => assertHostAllowed(new URL("https://sub.example.com"), ["example.com"])).not.toThrow();
     expect(() => assertHostAllowed(new URL("https://other.com"), ["example.com"])).toThrow("BROWSER_HOST_OUT_OF_SCOPE");
   });
   it("classifies consequential controls conservatively", () => {
     expect(classifyAction("Continue reading", "click")).toBe("read");
     expect(classifyAction("Submit application", "click")).toBe("external");
-    expect(classifyAction("Delete account", "click")).toBe("destructive");
+    expect(classifyAction("Delete account", "click")).toBe("destructive");\n    expect(classifyAction("Add to cart", "click")).toBe("external");
     expect(() => assertReadOnlyAction("Pay now", "click")).toThrow();
   });
   it("redacts common secrets and identifiers from page text", () => {
