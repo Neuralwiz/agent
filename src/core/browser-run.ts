@@ -52,13 +52,40 @@ export class BrowserRunClient {
   }
 
   async #connect<T>(sessionId: string, operation: (socket: WebSocket) => Promise<T>): Promise<T> {
-    const connection = await this.#binding.connectSession(sessionId);
+    const targets = await this.#binding.devtools.listTargets(sessionId);
+    const target = targets.find(item => item.type === "page");
+    if (!target) throw new Error("BROWSER_PAGE_TARGET_UNAVAILABLE");
+    const connection = await this.#binding.connectSession(sessionId, { targetId: target.id });
     const response = await connection.webSocket.fetch("https://browser-binding.invalid", { headers: { Upgrade: "websocket" } }) as SocketResponse;
     if (!response.webSocket) throw new Error("BROWSER_CDP_SOCKET_UNAVAILABLE");
     const socket = response.webSocket;
     socket.accept();
-    try { return await operation(socket); }
-    finally { try { socket.close(1000, "command complete"); } catch { /* already closed */ } }
+    const guard = (event: MessageEvent) => {
+      let message: { method?:string; params?:{ requestId?:string; request?:{ url?:string; method?:string } } };
+      try { message = JSON.parse(String(event.data)); } catch { return; }
+      if (message.method !== "Fetch.requestPaused" || !message.params?.requestId) return;
+      const request = message.params.request || {};
+      let allowed = ["GET","HEAD","OPTIONS"].includes(String(request.method || "").toUpperCase());
+      try {
+        const url = new URL(String(request.url || ""));
+        if (url.protocol === "data:" || url.protocol === "blob:" || url.protocol === "about:") allowed = true;
+        else {
+          const hostAllowed = this.#allowedHosts.some(host => url.hostname === host || url.hostname.endsWith("." + host));
+          allowed = allowed && hostAllowed && !url.username && !url.password;
+        }
+      } catch { allowed = false; }
+      void this.#command(socket, allowed ? "Fetch.continueRequest" : "Fetch.failRequest",
+        allowed ? { requestId:message.params.requestId } : { requestId:message.params.requestId, errorReason:"BlockedByClient" }
+      ).catch(() => undefined);
+    };
+    socket.addEventListener("message", guard);
+    try {
+      await this.#command(socket, "Fetch.enable", { patterns:[{ urlPattern:"*", requestStage:"Request" }] });
+      return await operation(socket);
+    } finally {
+      socket.removeEventListener("message", guard);
+      try { socket.close(1000, "command complete"); } catch { /* already closed */ }
+    }
   }
 
   async #command<T>(socket: WebSocket, method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -110,6 +137,7 @@ export class BrowserRunClient {
       await this.#command(socket, "Page.enable");
       await this.#command(socket, "Runtime.enable");
       await this.#command(socket, "Page.navigate", { url: url.href });
+      await new Promise(resolve => setTimeout(resolve, 700));
     });
     const observation = await this.observe();
     let liveViewUrl: string | null = null;
@@ -156,10 +184,12 @@ export class BrowserRunClient {
       const nodes=[...document.querySelectorAll("button,a,[role=button],[role=link],[role=tab],summary")].filter(visible);
       const node=nodes.find(e=>norm(e.innerText||e.getAttribute("aria-label")||e.getAttribute("title"))===wanted);
       if(!node||node.disabled)return {ok:false,reason:"TARGET_NOT_FOUND"};
-      return {ok:true,href:node.href||null};
+      const submits = node.matches('input[type="submit"],button[type="submit"]') || (node.closest("form") && node.tagName==="BUTTON" && node.type!=="button");
+      return {ok:true,href:node.href||null,submits:!!submits};
     })()`;
-    const result = await this.#connect(sessionId, socket => this.#evaluate<{ok:boolean;reason?:string;href?:string|null}>(socket, script));
+    const result = await this.#connect(sessionId, socket => this.#evaluate<{ok:boolean;reason?:string;href?:string|null;submits?:boolean}>(socket, script));
     if (!result?.ok) throw new Error(result?.reason || "BROWSER_CLICK_NOT_PERFORMED");
+    if (result.submits) throw new Error("OWNER_APPROVAL_REQUIRED:FORM_SUBMISSION");
     if (result.href) {
       const target = normalizePublicUrl(result.href);
       assertHostAllowed(target, this.#allowedHosts);
