@@ -32,9 +32,15 @@ export function validateAnswer(answer: string, receipts: ToolReceipt[]): { answe
       kept.push(sentence);
       continue;
     }
-    const rule = RULES.find(candidate => candidate.pattern.test(sentence));
-    if (!rule || supported(rule,receipts)) kept.push(sentence);
-    else violations.push(rule.category);
+    const matching = RULES.filter(candidate => candidate.pattern.test(sentence));
+    const unsupported = matching.filter(rule => {
+      const index = sentence.search(rule.pattern);
+      const prefix = index >= 0 ? sentence.slice(0,index) : "";
+      const negated = /\b(?:not|never|don't|do not|can't|cannot|couldn't|didn't|haven't|hasn't|inte|aldrig|kunde inte|har inte)\b/i.test(prefix);
+      return !negated && !supported(rule,receipts);
+    });
+    if (!unsupported.length) kept.push(sentence);
+    else violations.push(...unsupported.map(rule => rule.category));
   }
   if (!violations.length) return { answer:clean.trim(), violations };
   const safe = kept.join(" ").trim();
