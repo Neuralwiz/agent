@@ -23,9 +23,9 @@ function isPrivateAddress(hostname: string): boolean {
   return false;
 }
 const RISK_PATTERNS: Array<[RiskClass, RegExp]> = [
-  ["identity", /\b(log ?in|sign ?in|bank ?id|password|passcode|one.time.code|2fa|authenticate)\b/i],
+  ["identity", /\b(log ?in|sign ?in|sign ?up|register|create account|bank ?id|password|passcode|one.time.code|2fa|authenticate|verify identity|identity check)\b/i],
   ["destructive", /\b(delete|remove|erase|cancel account|terminate|wipe|radera|ta bort)\b/i],
-  ["external", /\b(send|submit|publish|post|pay|purchase|buy|checkout|transfer|book|order|deploy|share|invite|subscribe|unsubscribe|consent|agree)\b|add to (?:cart|basket)|accept all/i],
+  ["external", /\b(send|submit|publish|post|pay|purchase|buy|checkout|transfer|book|order|deploy|share|invite|subscribe|unsubscribe|consent|agree|accept)\b|add to (?:cart|basket)/i],
   ["write", /\b(save|edit|update|change|fill|upload|create|rename|modify)\b/i]
 ];
 
