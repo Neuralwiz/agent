@@ -1,13 +1,14 @@
 import type { RiskClass } from "./contracts";
+import { withTimeout } from "./async-guard";
 
 export interface ToolDefinition {
   name: string;
   description: string;
   risk: RiskClass;
   parameters: Record<string, unknown>;
+  timeoutMs?: number;
   execute(args: Record<string, unknown>): Promise<unknown>;
 }
-
 const NAME = /^[a-z][a-z0-9_]{1,63}$/;
 const forbiddenKeys = new Set(["__proto__", "prototype", "constructor"]);
 
@@ -29,7 +30,6 @@ export function validateArguments(schema: Record<string, unknown>, input: unknow
   for (const key of required) if (!(key in value)) throw new Error("TOOL_ARGUMENT_REQUIRED:" + key);
   return structuredClone(value);
 }
-
 export class CapabilityRegistry {
   readonly #tools = new Map<string, ToolDefinition>();
   register(tool: ToolDefinition): void {
@@ -42,13 +42,12 @@ export class CapabilityRegistry {
     return tool;
   }
   definitions() {
-    return [...this.#tools.values()].map(({ name, description, parameters }) => ({
-      type: "function",
-      function: { name, description, parameters }
-    }));
+    return [...this.#tools.values()].map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
   }
   async execute(name: string, raw: unknown): Promise<unknown> {
     const tool = this.get(name);
-    return tool.execute(validateArguments(tool.parameters, raw));
+    return withTimeout(tool.execute(validateArguments(tool.parameters, raw)), {
+      timeoutMs: tool.timeoutMs ?? 30_000, timeoutCode: "TOOL_TIMEOUT"
+    });
   }
 }
