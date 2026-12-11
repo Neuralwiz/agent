@@ -52,7 +52,7 @@ These are design inputs, not copied implementations. Agent owns fresh contracts 
 
 Production deploys run from `main` through Cloudflare Workers Builds to the Worker `agent` and custom domain `https://agent.cryptchat.chat`. The Worker uses a private Cloudflare Service Binding to NyaNinja's private `AgentModelGateway`, so the existing NyaNinja `XAI_API_KEY` stays in Ninja and is never copied into Agent or GitHub.
 
-Runtime secrets are provisioned directly on the Agent Worker in Cloudflare: `AGENT_OWNER_TOKEN` and `AGENT_JOURNAL_KEY`. Browser Run uses Cloudflare's Browser binding; mission history remains in Agent's own SQLite-backed Durable Object.
+Agent is protected by Cloudflare Access using the same account-member identity model as Ninja. The public readiness route is the only Access bypass; all app and API routes require a valid Cloudflare Access session. Browser Run uses Cloudflare's Browser binding; mission history remains in Agent's own SQLite-backed Durable Object.
 
 After deployment, open Settings → Operator access in the app and paste the generated `AGENT_OWNER_TOKEN`. The browser keeps it in the current tab's memory only; it is not written to local storage. The xAI credential stays in NyaNinja and is accessed through the private `MODEL_GATEWAY` service binding.
 
@@ -68,16 +68,15 @@ npm run build
 npm run dev
 ```
 
-Configure the two Agent-owned server secrets before enabling model-backed turns:
+Configure the Agent journal signing key for local development:
 
 ```bash
-npx wrangler secret put AGENT_OWNER_TOKEN
 npx wrangler secret put AGENT_JOURNAL_KEY
 # Generate a strong 32-byte value locally with Node 24:
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Agent does not store an xAI key. Production model calls use the private NyaNinja service binding, which reads the existing NyaNinja `XAI_API_KEY` server-side. Do not copy that key into Agent or the frontend.
+Agent does not store an xAI key or an owner token. Production access is enforced by Cloudflare Access; model calls use the private NyaNinja service binding, which reads the existing NyaNinja `XAI_API_KEY` server-side. Do not copy that key into Agent or the frontend. Set `AGENT_LOCAL_DEV=1` only in `.dev.vars` to bypass Access on localhost.
 
 Do not treat the first slice as release-ready until typecheck, tests, production build, and a real Browser Run end-to-end task have all passed. The browser integration requires the Cloudflare Browser Run binding and an account with Browser Run enabled. Never put API tokens in frontend code or commit secrets. The journal signing key must be at least 32 characters and is used to authenticate the append-only event chain. The owner token is a single-owner bootstrap credential; it is not a multi-user authentication system. For local development, copy `.dev.vars.example` to `.dev.vars` and fill the values locally.
 
