@@ -120,7 +120,18 @@ export default function App() {
     }
   };
 
-  const newConversation = () => {\n    const next = id();\n    sessionStorage.setItem("agent.conversation.v1",next);\n    setConversationId(next);\n    setMessages([]);\n    setActivities([]);\n    setLiveView(null);\n    setNotice("");\n    setMissionStatus("ready");\n  };\n\n  const stop = async () => {
+  const newConversation = () => {
+    const next = id();
+    sessionStorage.setItem("agent.conversation.v1",next);
+    setConversationId(next);
+    setMessages([]);
+    setActivities([]);
+    setLiveView(null);
+    setNotice("");
+    setMissionStatus("ready");
+  };
+
+  const stop = async () => {
     try {
       const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",headers:{"authorization":"Bearer "+token}});
       if (!response.ok) abortRef.current?.abort();
