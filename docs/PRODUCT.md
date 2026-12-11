@@ -43,3 +43,9 @@ The first demonstration should be:
 6. Owner can open Live View and take over the same session.
 
 The first slice is not yet a general autonomous internet researcher. It deliberately starts with owner-scoped public browsing.
+
+## Live browser context
+
+When a real Browser Run observation exists, the conversation can reveal a compact page-context surface with the observed title, normalized URL, a short sanitized text excerpt, and a few visible controls. It is contextual rather than a permanent browser dashboard. If the provider issues a Live View URL, the owner can explicitly open that same session in a separate tab and take over. Live View URLs are short-lived bearer credentials: they are held only in client memory and are never written to the mission journal or browser history.
+
+The activity stream reflects durable execution events, not invented animation. The current model gateway returns completed model turns, so the interface must not imply token-by-token assistant streaming until the gateway actually supports it.
