@@ -24,7 +24,7 @@ Cloudflare Worker
    │ owner-scoped Durable Object
 AgentSession (SQLite-backed)
    ├── Mission state machine + append-only journal
-   ├── Idempotency + active-run lease + checkpoints
+   ├── Turn idempotency + active-run guard + bounded history
    ├── Model gateway (xAI-compatible chat completions)
    ├── Capability registry + policy gate
    └── Browser Run adapter (persistent CDP session)
