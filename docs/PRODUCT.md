@@ -21,9 +21,14 @@ Agent is a web operator presented as a conversation. It is not a dashboard, work
 
 - Quiet dark surfaces, high contrast typography, restrained lime accent.
 - No permanent sidebar or status dashboard.
+- Desktop: full-bleed browser stage with a compact floating conversation panel; the panel never takes a permanent grid column.
+- Mobile: browser-first viewport with a bottom-sheet conversation, safe-area-aware controls, and a compact two-action browser rail.
+- Browser chrome must expose only working controls; never present a fake refresh, history, or tab action.
 - No duplicate progress indicators.
 - One compact activity stream beneath the active assistant turn.
-- Live browser access appears as a contextual card.
+- Live browser access occupies the browser stage only while a real session is available; its handoff control remains contextual.
+- The empty state is a quiet start surface, not a dashboard: one clear address/search field and a small number of useful prompts.
+- Keep one primary accent, restrained borders, readable body text, and motion that respects reduced-motion preferences.
 - Approval requests, when implemented, must describe the exact action and exact payload.
 
 ## First use case
