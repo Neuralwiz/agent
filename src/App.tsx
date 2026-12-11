@@ -150,7 +150,7 @@ export default function App() {
 
   const stop = async () => {
     try {
-      const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",});
+      const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST"});
       if (!response.ok) abortRef.current?.abort();
     } catch { abortRef.current?.abort(); }
   };
