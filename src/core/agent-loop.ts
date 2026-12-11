@@ -9,6 +9,7 @@ import { explicitHostsFromOwnerText } from "./security";
 import { validateAnswer, type ToolReceipt } from "./truth-policy";
 import { createWebResearchTools } from "./web-research";
 import { reviewMissionOutcome } from "./meta-critic";
+import { requiresExplicitBrowserUrl } from "./intent-routing";
 
 const SYSTEM = `You are Agent, a precise and reliable web operator. The owner communicates only through this conversation. Your job is to achieve the requested outcome with the browser when useful, then report only what same-run evidence supports.
 
@@ -254,7 +255,7 @@ export async function runAgentTurn(input: {
     answer = "Jag nådde stegsgränsen innan uppdraget var klart. Det som gjorts är inte markerat som verifierat.";
     status = "unknown";
   }
-  const requiresBrowser = /\b(go to|open|visit|browse|look at|research|search|compare|website|webpage|inspect|review|analy[sz]e|undersök|öppna|besök|kolla|jämför|sök)\b/i.test(input.ownerText);
+  const requiresBrowser = requiresExplicitBrowserUrl(input.ownerText);
   if (status === "completed" && requiresBrowser && hosts.length === 0) {
     status = "waiting_owner";
     answer = "Jag behöver den publika webbadressen för att kunna inspektera sidan. Skicka URL:en du vill att jag ska använda.";
@@ -275,15 +276,25 @@ export async function runAgentTurn(input: {
     answer = checked.answer;
   }
   await input.emit("activity", { label:"Independently reviewing the result" });
-  const review = await withTimeout(reviewMissionOutcome({
-    gateway:input.modelGateway,
-    model:input.model,
-    goal:input.ownerText,
-    answer,
-    status,
-    receipts,
-    signal:input.signal
-  }), { timeoutMs:45_000, timeoutCode:"MISSION_REVIEW_TIMEOUT", signal:input.signal });
+  let review;
+  try {
+    review = await withTimeout(reviewMissionOutcome({
+      gateway:input.modelGateway,
+      model:input.model,
+      goal:input.ownerText,
+      answer,
+      status,
+      receipts,
+      signal:input.signal
+    }), { timeoutMs:45_000, timeoutCode:"MISSION_REVIEW_TIMEOUT", signal:input.signal });
+  } catch (error) {
+    if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
+    review = {
+      verdict:"unavailable" as const,
+      summary:"Independent review timed out; the response is retained but not marked verified.",
+      findings:["review_timeout"]
+    };
+  }
   const gated = applyReviewGate({ status, answer, requiresEvidence:requiresBrowser || receipts.length > 0, verdict:review.verdict });
   status = gated.status;
   answer = gated.answer;
