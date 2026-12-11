@@ -1,5 +1,7 @@
 import type { ModelMessage, ModelTool } from "./model";
 import { completeTurn } from "./model";
+import { withTimeout } from "./async-guard";
+import { applyReviewGate } from "./review-gate";
 import { CapabilityRegistry } from "./tool-registry";
 import type { BrowserRunBinding } from "./contracts";
 import { BrowserRunClient } from "./browser-run";
@@ -206,10 +208,12 @@ export async function runAgentTurn(input: {
   for (let step = 0; step < maxSteps; step++) {
     await input.emit("activity", { label:step === 0 ? "Choosing the first action" : "Adapting the next action", detail:`Step ${step + 1} of ${maxSteps}` });
     if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
-    const response = await input.modelGateway.completeTurn({
+    const response = await completeTurn({
+      gateway: input.modelGateway,
       model: input.model,
       messages,
-      tools: registry.definitions().map(tool => ({ type:"function" as const, function:tool.function }))
+      tools: registry.definitions().map(tool => ({ type:"function" as const, function:tool.function })),
+      signal: input.signal
     });
     messages.push(response.message);
     const calls = response.message.tool_calls ?? [];
@@ -271,7 +275,7 @@ export async function runAgentTurn(input: {
     answer = checked.answer;
   }
   await input.emit("activity", { label:"Independently reviewing the result" });
-  const review = await reviewMissionOutcome({
+  const review = await withTimeout(reviewMissionOutcome({
     gateway:input.modelGateway,
     model:input.model,
     goal:input.ownerText,
@@ -279,7 +283,10 @@ export async function runAgentTurn(input: {
     status,
     receipts,
     signal:input.signal
-  });
+  }), { timeoutMs:45_000, timeoutCode:"MISSION_REVIEW_TIMEOUT", signal:input.signal });
+  const gated = applyReviewGate({ status, answer, requiresEvidence:requiresBrowser || receipts.length > 0, verdict:review.verdict });
+  status = gated.status;
+  answer = gated.answer;
   await input.emit("mission.review", { verdict:review.verdict, summary:review.summary, findings:review.findings, verified:false });
   await input.emit("evidence.recorded", {
     kind:"meta-critic",
