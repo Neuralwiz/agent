@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, CircleStop, Command, Compass, Globe2, LockKeyhole, MessageCircle, MoreHorizontal, Plus, RefreshCw, ShieldCheck, Sparkles, SquareArrowOutUpRight, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, CircleStop, Command, Compass, Globe2, LockKeyhole, MessageCircle, MoreHorizontal, Plus, ShieldCheck, Sparkles, SquareArrowOutUpRight, X } from "lucide-react";
 
 type Message = { id:string; role:"user"|"assistant"; text:string; status?:string };
 type Activity = { id:string; label:string; detail?:string };
