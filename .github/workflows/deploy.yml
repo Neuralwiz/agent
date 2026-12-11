@@ -23,6 +23,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Pin npm with standard lifecycle-script behavior
+        run: npm install --global npm@10.9.4
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Typecheck and build
