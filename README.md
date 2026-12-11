@@ -50,10 +50,13 @@ These are design inputs, not copied implementations. Agent owns fresh contracts 
 
 ## Development
 
-Requirements: Node.js 22.16+, npm.
+Requirements: Node.js 24+, npm.
 
 ```bash
 npm install
+npm run typecheck
+npm test
+npm run build
 npm run dev
 ```
 
@@ -69,7 +72,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 npx wrangler secret put XAI_MODEL
 ```
 
-The browser integration requires the Cloudflare Browser Run binding and an account with Browser Run enabled. Never put API tokens in frontend code or commit secrets. The journal signing key must be at least 32 characters and is used to authenticate the append-only event chain. The owner token is a single-owner bootstrap credential; it is not a multi-user authentication system. For local development, copy `.dev.vars.example` to `.dev.vars` and fill the values locally.
+Do not treat the first slice as release-ready until typecheck, tests, production build, and a real Browser Run end-to-end task have all passed. The browser integration requires the Cloudflare Browser Run binding and an account with Browser Run enabled. Never put API tokens in frontend code or commit secrets. The journal signing key must be at least 32 characters and is used to authenticate the append-only event chain. The owner token is a single-owner bootstrap credential; it is not a multi-user authentication system. For local development, copy `.dev.vars.example` to `.dev.vars` and fill the values locally.
 
 ## Verification language
 
