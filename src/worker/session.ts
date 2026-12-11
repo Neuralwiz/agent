@@ -60,7 +60,9 @@ export class AgentSession {
         return { id:row.id, missionId:String(payload.missionId || "conversation"), seq:row.seq, kind:row.kind as MissionEvent["kind"], at:row.at, payload, previousDigest:row.previous_digest, digest:row.digest, signature:row.signature };
       });
       if (!await verifyJournal(events,this.#env.AGENT_JOURNAL_KEY)) return Response.json({error:"JOURNAL_INTEGRITY_FAILED"},{status:503});
-      return Response.json(events.filter(event => event.seq > after).slice(0,500), { headers: { "cache-control":"no-store" } });
+      const selected = events.filter(event => event.seq > after);
+      const page = after === 0 ? selected.slice(-500) : selected.slice(0,500);
+      return Response.json(page, { headers: { "cache-control":"no-store" } });
     }
     if (request.method === "GET" && url.pathname === "/state") {
       const state = await this.#ctx.storage.get<Record<string, unknown>>("agent:mission-state");
