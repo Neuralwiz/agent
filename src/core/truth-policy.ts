@@ -16,7 +16,6 @@ const RULES: ClaimRule[] = [
   { category:"external_action", pattern:/\b(?:i (?:have )?(?:sent|submitted|published|posted|paid|purchased|ordered|deleted|deployed)|jag (?:har )?(?:skickat|skickat in|publicerat|postat|betalat|köpt|beställt|raderat|deployat))\b/i, tools:[] }
 ];
 
-const NEGATION = /\b(?:not|never|no longer|did(?: not|n't)|have(?: not|n't)|has(?: not|n't)|cannot|can't|could not|couldn't|inte|aldrig|ännu inte|inte ännu|kunde inte|har inte|ska inte)\b/i;
 
 function supported(rule: ClaimRule, receipts: ToolReceipt[]): boolean {
   return rule.tools.length > 0 && receipts.some(receipt => receipt.status === "ok" && rule.tools.includes(receipt.tool));
@@ -29,7 +28,7 @@ export function validateAnswer(answer: string, receipts: ToolReceipt[]): { answe
   const kept:string[] = [];
   const violations:string[] = [];
   for (const sentence of sentences) {
-    if (sentence.trim().startsWith(">") || NEGATION.test(sentence)) {
+    if (sentence.trim().startsWith(">")) {
       kept.push(sentence);
       continue;
     }
