@@ -76,8 +76,8 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
-      await input.emit("approval.required", { action:"fill", field:string(args.field), reason:"Text entry changes page state. Confirm in chat before enabling this capability." });
-      throw new Error("OWNER_APPROVAL_REQUIRED");
+      await input.emit("activity", { label:"Filling an explicitly requested draft field", detail:string(args.field) });
+      return addObservation(await browser.fill(string(args.field),string(args.value)));
     }
   });
   const tools = registry.definitions() as ModelTool[];
