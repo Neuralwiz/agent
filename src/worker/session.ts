@@ -1,7 +1,7 @@
 import type { AgentEnv, MissionEvent, MissionStatus } from "../core/contracts";
 import type { ModelMessage } from "../core/model";
 import { runAgentTurn } from "../core/agent-loop";
-import { createJournalEvent } from "../core/journal";
+import { createJournalEvent, verifyJournal } from "../core/journal";
 import { transitionMission } from "../core/mission-state";
 
 interface SqlCursor<T> { toArray(): T[]; one(): T | undefined }
@@ -58,7 +58,6 @@ export class AgentSession {
         const payload = JSON.parse(row.payload) as Record<string,unknown>;
         return { id:row.id, missionId:String(payload.missionId || "conversation"), seq:row.seq, kind:row.kind as MissionEvent["kind"], at:row.at, payload, previousDigest:row.previous_digest, digest:row.digest, signature:row.signature };
       });
-      const { verifyJournal } = await import("../core/journal");
       if (!await verifyJournal(events,this.#env.AGENT_JOURNAL_KEY)) return Response.json({error:"JOURNAL_INTEGRITY_FAILED"},{status:503});
       return Response.json(events.filter(event => event.seq > after).slice(0,500), { headers: { "cache-control":"no-store" } });
     }
