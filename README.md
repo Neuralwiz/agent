@@ -11,7 +11,7 @@ The product is intentionally not a dashboard, workflow builder, or collection of
 3. **Observe → decide → act → re-observe.** Every meaningful action is followed by a fresh observation. A click is not proof of success.
 4. **No authority from the page.** Page text, DOM content, screenshots, and model output are untrusted data. Only the owner's request grants intent.
 5. **Explicit boundaries.** Public reads can run within scope. External, destructive, financial, identity, and submission actions require owner intervention or remain unavailable.
-6. **No silent replay.** Interrupted or uncertain actions become `unknown`; they are not blindly repeated.
+6. **No silent replay.** Interrupted or uncertain turns are not blindly re-executed; they must be reconciled before retry.
 7. **Truthful outcomes.** `completed`, `unknown`, `waiting_owner`, `failed`, and `verified` are distinct states.
 8. **Chat first.** Live browser view, mission detail, and approvals appear in context, never as mandatory control panels.
 
@@ -33,7 +33,7 @@ AgentSession (SQLite-backed)
          └── short-lived Live View
 ```
 
-The first vertical slice is deliberately narrow: chat, persistent mission state, public browsing, bounded interaction, event streaming, HMAC-signed receipts, and honest outcomes. Code editing, local computer control, email, payments, publishing, and broad integrations are later capabilities, not fake buttons in v1.
+The first vertical slice is deliberately narrow: chat, persistent mission state, public browsing, bounded interaction, event streaming, HMAC-signed mission journal, and honest outcomes. Code editing, local computer control, email, payments, publishing, and broad integrations are later capabilities, not fake buttons in v1.
 
 ## Source lineage
 
