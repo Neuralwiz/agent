@@ -44,10 +44,10 @@ describe("independent mission MetaCritic", () => {
     expect((await reviewMissionOutcome({ ...base, gateway: { completeTurn: async () => { throw new Error("offline"); } } })).verdict).toBe("unavailable");
   });
 
-  it("does not start a review after cancellation", async () => {
+  it("propagates cancellation instead of completing a mission during review", async () => {
     const controller = new AbortController();
     controller.abort();
-    const review = await reviewMissionOutcome({
+    await expect(reviewMissionOutcome({
       gateway: gateway(JSON.stringify({ verdict: "consistent", summary: "ok", findings: [] })),
       model: "test-model",
       goal: "Inspect",
@@ -55,7 +55,6 @@ describe("independent mission MetaCritic", () => {
       status: "completed",
       receipts: [],
       signal: controller.signal
-    });
-    expect(review.verdict).toBe("unavailable");
+    })).rejects.toThrow("AGENT_ABORTED");
   });
 });
