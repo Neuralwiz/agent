@@ -35,11 +35,12 @@ Agent must not log in, complete identity checks, submit forms, send messages, pu
 
 ## Secrets and authentication
 
-- `XAI_API_KEY`, `AGENT_OWNER_TOKEN`, and `AGENT_JOURNAL_KEY` are server-side Wrangler secrets.
-- The journal key must contain at least 32 characters. Do not rotate it without a journal migration.
-- The owner token is entered into the UI and held in tab memory only. It is not written to local storage.
+- API routes require a cryptographically verified `Cf-Access-Jwt-Assertion`. A three-part JWT shape or decoded email claim is not sufficient.
+- The verifier pins the issuer to `CF_ACCESS_TEAM_DOMAIN`, pins the application to `CF_ACCESS_AUD`, checks expiry and not-before, and verifies RS256 against the team's published JWKS. It refreshes signing keys after an unknown `kid` to tolerate Access key rotation.
+- `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` are public configuration values in `wrangler.jsonc`; they are not credentials. The audience must match the Agent owner Access application, not the public readiness application.
+- `AGENT_JOURNAL_KEY` is a server-side Wrangler secret and must contain at least 32 characters. Do not rotate it without a journal migration.
+- The xAI credential remains inside NyaNinja's private model gateway and is not copied into Agent or the frontend.
 - Never put credentials in `wrangler.jsonc`, source files, screenshots, event payloads, or browser observations.
-- The current token is a single-owner bootstrap mechanism, not a multi-user identity system. Before a public multi-user release, replace it with verified identity and per-user authorization.
 
 ## Recovery
 
