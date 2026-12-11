@@ -25,6 +25,7 @@ export interface MissionEvent<T = Record<string, unknown>> {
   payload: T;
   previousDigest: string | null;
   digest: string;
+  signature: string;
 }
 
 export interface Evidence {
@@ -61,6 +62,7 @@ export interface AgentEnv {
   AGENT_MAX_TURNS?: string;
   AGENT_MAX_ACTIONS?: string;
   AGENT_OWNER_TOKEN: string;
+  AGENT_JOURNAL_KEY: string;
 }
 
 export interface BrowserRunBinding {
