@@ -136,6 +136,7 @@ export default function App() {
     setMessages([]);
     setActivities([]);
     setLiveView(null);
+    setChatOpen(true);
     setNotice("");
     setMissionStatus("ready");
   };
