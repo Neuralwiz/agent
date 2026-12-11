@@ -152,12 +152,13 @@ export default function App() {
     setLiveViewUrl("");
     setBusy(true);
     const controller = new AbortController();
+    const turnId = id();
     abortRef.current = controller;
     try {
       const response = await fetch("/api/turn", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text, conversationId, turnId: id() }),
+        body: JSON.stringify({ text, conversationId, turnId }),
         signal: controller.signal
       });
       if (!response.ok || !response.body) {
@@ -200,6 +201,22 @@ export default function App() {
             handleEvent(parsed);
           } catch { /* ignore malformed final frame */ }
         }
+      }
+      if (!receivedAssistant && !receivedError && !receivedCancelled) {
+        // The stream can be interrupted after the Durable Object has already
+        // persisted the answer. Recover this turn from its signed event journal.
+        try {
+          const recovery = await fetch("/api/events?conversation=" + encodeURIComponent(conversationId), { cache:"no-store" });
+          if (recovery.ok) {
+            const events = await recovery.json() as AgentEvent[];
+            for (const recovered of events.filter(item => item.payload?.turnId === turnId)) {
+              if (recovered.kind === "assistant.message" && typeof recovered.payload?.text === "string" && recovered.payload.text.trim()) receivedAssistant = true;
+              if (recovered.kind === "mission.error") receivedError = true;
+              if (recovered.kind === "mission.finished" && recovered.payload?.status === "cancelled") receivedCancelled = true;
+              handleEvent(recovered);
+            }
+          }
+        } catch { /* retain the explicit fallback below */ }
       }
       if (!receivedAssistant && !receivedError && !receivedCancelled) {
         setMessages(previous => [...previous, {
