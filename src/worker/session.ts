@@ -127,14 +127,16 @@ export class AgentSession {
       const nextHistory = result.messages.filter(message => message.role !== "system").slice(-28);
       await this.#ctx.storage.put("agent:history", nextHistory);
       const status: MissionStatus = result.status === "waiting_owner" ? "waiting_owner" : result.status === "unknown" ? "unknown" : "completed";
-      await this.#ctx.storage.put("agent:mission-state", { ...state, status, updatedAt:new Date().toISOString() });
+      const nextStatus = transitionMission(state.status, status);
+      await this.#ctx.storage.put("agent:mission-state", { ...state, status:nextStatus, updatedAt:new Date().toISOString() });
       await emit("assistant.message", { text:result.answer, status });
       await emit("mission.finished", { status, verified:false, note:status === "completed" ? "Conversation turn finished; goal verification is separate." : "Execution is not verified." });
       await this.#ctx.storage.put(turnKey, { status:"done", firstSeq:first.seq });
     } catch (error) {
       const code = safeCode(error);
       const status: MissionStatus = code.includes("UNKNOWN") ? "unknown" : "failed";
-      await this.#ctx.storage.put("agent:mission-state", { ...state, status, updatedAt:new Date().toISOString() });
+      const nextStatus = transitionMission(state.status, status);
+      await this.#ctx.storage.put("agent:mission-state", { ...state, status:nextStatus, updatedAt:new Date().toISOString() });
       await emit("mission.error", { code, status });
       await this.#ctx.storage.put(turnKey, { status:"failed", firstSeq:first.seq });
     }
