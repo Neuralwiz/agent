@@ -174,7 +174,7 @@ export class BrowserRunClient {
     if (!sessionId) throw new Error("BROWSER_SESSION_NOT_STARTED");
     const raw = await this.#connect(sessionId, socket => this.#evaluate<{
       url: string; title: string; text: string;
-      controls: BrowserObservation["controls"];
+      controls: BrowserObservation["controls"]; scrollY:number; scrollHeight:number;
     }>(socket, OBSERVE_SCRIPT));
     const url = normalizePublicUrl(raw.url);
     assertHostAllowed(url, this.#allowedHosts);
@@ -183,8 +183,10 @@ export class BrowserRunClient {
       title: sanitizeUntrustedText(raw.title, 180),
       text: sanitizeUntrustedText(raw.text, 6500),
       controls: Array.isArray(raw.controls) ? raw.controls.slice(0, 80).map(item => ({
-        role: item.role, name: sanitizeUntrustedText(item.name, 120), enabled: item.enabled === true, visible: item.visible === true
+        role: item.role, name: sanitizeUntrustedText(item.name, 120), enabled: item.enabled === true, visible: item.visible === true, filled:item.filled === true
       })) : [],
+      scrollY:Number.isFinite(raw.scrollY) ? raw.scrollY : 0,
+      scrollHeight:Number.isFinite(raw.scrollHeight) ? raw.scrollHeight : 0,
       observedAt: new Date().toISOString()
     };
   }
