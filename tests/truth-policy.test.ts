@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { validateAnswer } from "../src/core/truth-policy";
 
 describe("evidence-backed answer policy", () => {
-  it("keeps claims supported by this run's tool receipts", () => {
+  it("keeps claims supported by this run's tool receipts and attaches the receipt", () => {
     const result = validateAnswer("I opened the page and read the homepage.", [
-      { tool:"browser_open", status:"ok" }
+      { id:"r1", tool:"browser_open", status:"ok", url:"https://example.com", pageText:"Welcome to Example" }
     ]);
     expect(result.violations).toEqual([]);
     expect(result.answer).toContain("I opened the page");
+    expect(result.answer).toContain("[r1]");
   });
   it("removes claims without matching receipts", () => {
     const result = validateAnswer("I clicked the checkout button and paid for the order.", []);
@@ -20,16 +21,38 @@ describe("evidence-backed answer policy", () => {
     expect(result.violations).toEqual([]);
     expect(result.answer).toContain("I have not submitted");
   });
-  it("recognizes Swedish action claims and blocks unsupported mutations", () => {
+  it("recognizes Swedish action claims and blocks unsupported publication", () => {
     const result = validateAnswer("Jag öppnade sidan och jag publicerade inlägget.", [
-      { tool:"browser_open", status:"ok" }
+      { id:"r1", tool:"browser_open", status:"ok", url:"https://example.com", pageText:"Startsida" }
     ]);
     expect(result.violations).toContain("external_action");
     expect(result.answer).not.toContain("publicerade inlägget");
   });
+  it("requires quotations and URLs to match a page observed in this run", () => {
+    const result = validateAnswer('The homepage says "Welcome to Example" at https://example.com.', [
+      { id:"r1", tool:"browser_open", status:"ok", url:"https://example.com", pageText:"Welcome to Example" }
+    ]);
+    expect(result.violations).toEqual([]);
+    expect(result.answer).toContain("[r1]");
+    const invented = validateAnswer('The homepage says "Guaranteed free forever" at https://other.example.', [
+      { id:"r1", tool:"browser_open", status:"ok", url:"https://example.com", pageText:"Welcome to Example" }
+    ]);
+    expect(invented.violations).toContain("unbacked_quote");
+    expect(invented.violations).toContain("uncited_url");
+  });
+  it("rejects fake receipt IDs and unverified counts", () => {
+    const fake = validateAnswer("I opened the page [r99].", [
+      { id:"r1", tool:"browser_open", status:"ok", url:"https://example.com", pageText:"Example" }
+    ]);
+    expect(fake.violations).toContain("fake_receipt_reference");
+    const count = validateAnswer("I visited three pages.", [
+      { id:"r1", tool:"browser_open", status:"ok", url:"https://example.com", pageText:"Example" }
+    ]);
+    expect(count.violations).toContain("count_mismatch");
+  });
   it("never treats a browser observation as verification", () => {
     const result = validateAnswer("I verified that the website is secure.", [
-      { tool:"browser_observe", status:"ok" }
+      { id:"r1", tool:"browser_observe", status:"ok", url:"https://example.com", pageText:"Example" }
     ]);
     expect(result.violations).toContain("verification");
   });
