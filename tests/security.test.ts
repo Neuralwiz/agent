@@ -29,3 +29,15 @@ describe("Agent security boundary", () => {
     expect(sanitizeUntrustedText("Bearer abcdefghijklmnop token xai-abcdefghijklmnop").includes("abcdefghijklmnop")).toBe(false);
   });
 });
+
+
+  it("classifies Swedish identity, payment and submission controls as consequential", () => {
+    for (const label of ["Logga in", "Skapa konto", "Registrera"]) {
+      expect(classifyAction(label, "click")).toBe("identity");
+      expect(() => assertReadOnlyAction(label, "click")).toThrow("OWNER_APPROVAL_REQUIRED:IDENTITY");
+    }
+    for (const label of ["Skicka in", "Bekräfta betalning", "Slutför köp", "Betala nu"]) {
+      expect(classifyAction(label, "click")).toBe("external");
+      expect(() => assertReadOnlyAction(label, "click")).toThrow("OWNER_APPROVAL_REQUIRED:EXTERNAL");
+    }
+  });
