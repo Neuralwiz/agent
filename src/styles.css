@@ -140,3 +140,23 @@ body {
   .thread { padding: 24px 16px 16px; gap: 22px; }
   .copy { right: -4px; opacity: 0.6; }
 }
+
+.page-context { margin: 0 0 10px; padding: 13px 15px; border: 1px solid rgba(198,243,107,.14); border-radius: 14px; background: linear-gradient(145deg, rgba(22,29,22,.94), rgba(15,19,15,.96)); box-shadow: 0 12px 32px rgba(0,0,0,.14); }
+.page-context-top,.page-context-site { display:flex; align-items:center; gap:10px; }
+.page-context-top { justify-content:space-between; }
+.page-context-label { display:flex; align-items:center; gap:7px; color:#a6b99b; font-size:9px; font-weight:700; letter-spacing:1.2px; }
+.page-live-dot { width:6px; height:6px; border-radius:50%; background:#c6f36b; box-shadow:0 0 9px rgba(198,243,107,.65); }
+.page-context-secure { display:flex; align-items:center; gap:5px; color:#829080; font-size:9px; }
+.page-context-secure svg { color:#c6f36b; }
+.page-context-site { margin-top:12px; }
+.page-context-icon { width:33px; height:33px; flex:0 0 33px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.09); border-radius:9px; color:#c6f36b; background:rgba(255,255,255,.035); }
+.page-context-meta { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.page-context-meta strong { color:#e7eee5; font-size:12px; font-weight:600; }
+.page-context-meta small { color:#89958a; font-size:10px; overflow-wrap:anywhere; }
+.page-context-open { margin-left:auto; width:30px; height:30px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.1); border-radius:8px; color:#dce7d9; background:rgba(255,255,255,.035); cursor:pointer; }
+.page-context-open:hover { color:#c6f36b; border-color:rgba(198,243,107,.28); }
+.page-context-excerpt { max-height:65px; overflow:hidden; margin:11px 0 0; color:#aab5aa; font-size:11px; line-height:1.6; white-space:pre-wrap; }
+.page-context-controls { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.page-context-controls span { padding:4px 7px; border:1px solid rgba(255,255,255,.08); border-radius:6px; color:#9ba99c; font-size:9px; }
+.page-context-takeover { display:flex; align-items:center; gap:6px; margin-top:11px; padding:8px 0 0; border:0; border-top:1px solid rgba(255,255,255,.07); width:100%; background:transparent; color:#c6f36b; font-size:10px; cursor:pointer; }
+@media (max-width:480px) { .page-context { padding:11px 12px; } .page-context-excerpt { max-height:52px; } }
