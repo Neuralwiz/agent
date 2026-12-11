@@ -6,6 +6,7 @@ import { BrowserRunClient } from "./browser-run";
 import { explicitHostsFromOwnerText } from "./security";
 import { validateAnswer, type ToolReceipt } from "./truth-policy";
 import { createWebResearchTools } from "./web-research";
+import { reviewMissionOutcome } from "./meta-critic";
 
 const SYSTEM = `You are Agent, a precise and reliable web operator. The owner communicates only through this conversation. Your job is to achieve the requested outcome with the browser when useful, then report only what same-run evidence supports.
 
@@ -65,6 +66,8 @@ export async function runAgentTurn(input: {
   let lastActionFingerprint = "";
   const receipts: ToolReceipt[] = [];
   let receiptSeq = 0;
+  await input.emit("activity", { label:"Understanding the objective" });
+  await input.emit("activity", { label:"Preparing a safe execution path" });
 
   const addObservation = async (observation: {url:string;title:string;text:string;controls:Array<{name:string;enabled:boolean;visible:boolean;filled?:boolean}>;scrollY:number;scrollHeight:number;observedAt:string}) => {
     const fingerprint = JSON.stringify({url:observation.url,title:observation.title,text:observation.text.slice(0,2000),controls:observation.controls.map(control=>[control.name,control.enabled,control.visible,control.filled]),scrollY:observation.scrollY,scrollHeight:observation.scrollHeight});
@@ -170,6 +173,7 @@ export async function runAgentTurn(input: {
   let lastObservation: unknown = null;
 
   for (let step = 0; step < maxSteps; step++) {
+    await input.emit("activity", { label:step === 0 ? "Choosing the first action" : "Adapting the next action", detail:`Step ${step + 1} of ${maxSteps}` });
     if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
     const response = await input.modelGateway.completeTurn({
       model: input.model,
@@ -235,6 +239,23 @@ export async function runAgentTurn(input: {
   } else {
     answer = checked.answer;
   }
+  await input.emit("activity", { label:"Independently reviewing the result" });
+  const review = await reviewMissionOutcome({
+    gateway:input.modelGateway,
+    model:input.model,
+    goal:input.ownerText,
+    answer,
+    status,
+    receipts,
+    signal:input.signal
+  });
+  await input.emit("mission.review", { verdict:review.verdict, summary:review.summary, findings:review.findings, verified:false });
+  await input.emit("evidence.recorded", {
+    kind:"meta-critic",
+    status:review.verdict === "consistent" ? "passed" : review.verdict === "concerns" ? "failed" : "unknown",
+    summary:review.summary,
+    references:receipts.map(receipt=>({kind:"receipt",id:receipt.id}))
+  });
   const lastMessage = messages[messages.length - 1];
   if (lastMessage?.role === "assistant" && !lastMessage.tool_calls) {
     messages[messages.length - 1] = { ...lastMessage, content:answer };
