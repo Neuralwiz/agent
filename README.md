@@ -54,7 +54,7 @@ Production deploys run from `main` through Cloudflare Workers Builds to the Work
 
 Agent is protected by Cloudflare Access using the same account-member identity model as Ninja. The public readiness route is the only Access bypass; all app and API routes require a valid Cloudflare Access session. Browser Run uses Cloudflare's Browser binding; mission history remains in Agent's own SQLite-backed Durable Object.
 
-After deployment, open Settings → Operator access in the app and paste the generated `AGENT_OWNER_TOKEN`. The browser keeps it in the current tab's memory only; it is not written to local storage. The xAI credential stays in NyaNinja and is accessed through the private `MODEL_GATEWAY` service binding.
+After deployment, open `https://agent.cryptchat.chat` and sign in through Cloudflare Access with an authorized Cloudflare account. The app uses the Access session automatically; there is no separate owner token to paste. The xAI credential stays in NyaNinja and is accessed through the private `MODEL_GATEWAY` service binding.
 
 ## Development
 
