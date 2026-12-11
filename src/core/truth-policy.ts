@@ -45,7 +45,6 @@ export function validateAnswer(answer: string, receipts: ToolReceipt[]): { answe
   const kept:string[] = [];
   const violations:string[] = [];
   const receiptById = new Map(receipts.map(receipt => [receipt.id,receipt]));
-  const knownUrls = new Set(receipts.filter(receipt=>receipt.status==="ok"&&receipt.url).map(receipt=>normalizeUrl(receipt.url!)));
 
   for (const sentence of sentences) {
     if (sentence.trim().startsWith(">")) { kept.push(sentence); continue; }
