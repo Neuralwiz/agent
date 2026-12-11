@@ -6,7 +6,6 @@ import { BrowserRunClient } from "./browser-run";
 import { explicitHostsFromOwnerText } from "./security";
 import { validateAnswer, type ToolReceipt } from "./truth-policy";
 import { createWebResearchTools } from "./web-research";
-import { createTerminalTools } from "./terminal";
 
 const SYSTEM = `You are Agent, a precise and reliable web operator. The owner communicates only through this conversation. Your job is to achieve the requested outcome with the browser when useful, then report only what same-run evidence supports.
 
@@ -22,14 +21,12 @@ BROWSER LOOP (mandatory):
 5. If the page stops changing (stagnation), stop repeating the same action and report what remains unverified.
 
 TOOL DISCIPLINE (choose the lightest tool that works):
-- Public web information → search_web, then web_read on the best results.
-- Known public URL → web_read first.
-- JS-heavy / login / interactive page → browser tools.
-- Local files, versions, builds, tests, or command-line inspection → terminal_exec (when available).
-- browser_open only for a public HTTPS URL explicitly in the owner's request.
-- browser_click only on exact visible labels for read-only navigation.
+- Discovery of unknown or current information → search_web, then web_read on the 2–4 best results in parallel.
+- Known public URL or documentation → web_read first (fast, full text).
+- Page is JS-heavy, login-required, interactive, or web_read returns empty/incomplete → browser_open / browser_observe / browser_click.
+- browser_open only for a public HTTPS URL explicitly in the owner's request. Stay inside named hosts.
+- browser_click only on exact visible labels for read-only navigation. Never submit forms.
 - browser_fill only when both field and exact value are written by the owner.
-- Never use terminal_exec for network attacks, credential access, or destructive system changes.
 - Parallelize independent reads. Sequence only when one result is required for the next.
 
 TRUTH AND REPORTING:
@@ -52,15 +49,15 @@ export async function runAgentTurn(input: {
   emit: (type: string, payload: Record<string, unknown>) => Promise<void>;
   maxActions?: number;
   maxSteps?: number;
+  maxTurns?: number;
   signal?: AbortSignal;
 }): Promise<{ status: string; answer: string; messages: ModelMessage[] }> {
   const maxActions = input.maxActions ?? 12;
-  const maxSteps = input.maxSteps ?? 8;
+  const maxSteps = input.maxTurns ?? input.maxSteps ?? 8;
   const hosts = explicitHostsFromOwnerText(input.ownerText);
-  const browser = new BrowserRunClient(input.browserBinding, hosts);
+  const browser = new BrowserRunClient({ binding:input.browserBinding, storage:input.storage, allowedHosts:hosts, ownerGoal:input.ownerText });
   const registry = new CapabilityRegistry();
   for (const tool of createWebResearchTools()) registry.register(tool);
-  for (const tool of createTerminalTools(null)) registry.register(tool);
   let actionCount = 0;
   let stagnationCount = 0;
   let lastFingerprint = "";
@@ -127,7 +124,9 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
-      const direction = string(args.direction);
+      const rawDirection = string(args.direction);
+      if (rawDirection !== "up" && rawDirection !== "down") throw new Error("BROWSER_DIRECTION_INVALID");
+      const direction: "up" | "down" = rawDirection;
       guardRepeatedAction("scroll:"+direction);
       const result = await browser.scroll(direction);
       await input.emit("activity", { label: "Scrolled the page", detail: direction });
@@ -175,7 +174,7 @@ export async function runAgentTurn(input: {
     const response = await input.modelGateway.completeTurn({
       model: input.model,
       messages,
-      tools: registry.definitions()
+      tools: registry.definitions().map(tool => ({ type:"function" as const, function:tool.function }))
     });
     messages.push(response.message);
     const calls = response.message.tool_calls ?? [];
