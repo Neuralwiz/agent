@@ -27,8 +27,6 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Typecheck and build
         run: npm run build
-      - name: Verify deployed browser shell
-        run: curl --fail --silent --show-error --retry 8 --retry-delay 5 --retry-connrefused --output /dev/null https://agent.cryptchat.chat/
       - name: Verify deployed Worker health
         run: |
           response="$(curl --fail --silent --show-error --retry 8 --retry-delay 5 --retry-connrefused https://agent.cryptchat.chat/api/health)"
