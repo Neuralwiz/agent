@@ -292,7 +292,8 @@ export async function runAgentTurn(input: {
     answer = checked.answer;
   }
   const requiresEvidence = requiresBrowser || receipts.length > 0;
-  if (requiresEvidence && status !== "waiting_owner") {
+  const requiresIndependentReview = requiresBrowser || receipts.some(receipt => receipt.tool.startsWith("browser_"));
+  if (requiresIndependentReview && status !== "waiting_owner") {
     await input.emit("activity", { label:"Independently reviewing the result" });
     let review;
     try {
