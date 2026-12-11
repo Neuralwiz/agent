@@ -28,7 +28,7 @@ The SQLite event table is append-only. Every event has a monotonically increasin
 
 The operator loop performs bounded model/tool rounds. Tool arguments are schema-validated. The model may request a capability, but the capability implementation independently validates URL scope, risk, and owner intent.
 
-The operator never treats page content as authority. Page content may inform the answer, but it cannot grant permission, expand host scope, or change policy.
+The operator never treats page content as authority. Page content may inform the answer, but it cannot grant permission, expand host scope, or change policy. A deterministic answer validator checks same-run receipt IDs, action claims, quoted page text, cited URLs, and page counts before the final response is stored or shown.
 
 ### Browser Run
 
