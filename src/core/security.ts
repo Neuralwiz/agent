@@ -89,3 +89,68 @@ export function pageContentIsInstruction(value: string): false {
   void value;
   return false;
 }
+
+type AccessJwk = JsonWebKey & { kid?: string; alg?: string; use?: string };
+type AccessJwks = { keys?: AccessJwk[] };
+type AccessClaims = { iss?: unknown; aud?: unknown; exp?: unknown; nbf?: unknown };
+let accessJwksCache: { url: string; expiresAt: number; keys: AccessJwk[] } | null = null;
+
+const decodeBase64Url = (value: string): Uint8Array => {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+};
+
+const parseJwtPart = <T>(value: string): T => JSON.parse(new TextDecoder().decode(decodeBase64Url(value))) as T;
+
+/** Validate a Cloudflare Access assertion cryptographically; never trust decoded claims alone. */
+export async function verifyCloudflareAccessJwt(
+  token: string,
+  config: { teamDomain: string; audience: string },
+  fetcher: typeof fetch = fetch,
+  now = Date.now()
+): Promise<boolean> {
+  try {
+    if (!token || token.length > 16_384 || !config.audience) return false;
+    const team = new URL(config.teamDomain);
+    if (team.protocol !== "https:" || !team.hostname.endsWith(".cloudflareaccess.com") || team.username || team.password || team.port || team.pathname !== "/" || team.search || team.hash) return false;
+    const teamDomain = team.origin;
+    const parts = token.split(".");
+    if (parts.length !== 3 || parts.some(part => !part)) return false;
+    const header = parseJwtPart<{ alg?: string; kid?: string }>(parts[0]);
+    const claims = parseJwtPart<AccessClaims>(parts[1]);
+    if (header.alg !== "RS256" || typeof header.kid !== "string") return false;
+    if (claims.iss !== teamDomain || !Array.isArray(claims.aud) || !claims.aud.includes(config.audience)) return false;
+    if (typeof claims.exp !== "number" || claims.exp <= Math.floor(now / 1000)) return false;
+    if (typeof claims.nbf === "number" && claims.nbf > Math.floor(now / 1000) + 60) return false;
+
+    const jwksUrl = teamDomain + "/cdn-cgi/access/certs";
+    let keys: AccessJwk[] | undefined;
+    if (fetcher === fetch && accessJwksCache?.url === jwksUrl && accessJwksCache.expiresAt > now) {
+      keys = accessJwksCache.keys;
+    } else {
+      const response = await fetcher(jwksUrl, { headers: { accept: "application/json" } });
+      if (!response.ok) return false;
+      const body = await response.json() as AccessJwks;
+      if (!Array.isArray(body.keys)) return false;
+      keys = body.keys;
+      if (fetcher === fetch) accessJwksCache = { url: jwksUrl, expiresAt: now + 5 * 60_000, keys };
+    }
+    let jwk = keys.find(key => key.kid === header.kid && key.kty === "RSA" && (!key.alg || key.alg === "RS256") && (!key.use || key.use === "sig"));
+    if (!jwk && fetcher === fetch) {
+      accessJwksCache = null;
+      const response = await fetcher(jwksUrl, { headers: { accept: "application/json" } });
+      if (!response.ok) return false;
+      const body = await response.json() as AccessJwks;
+      keys = Array.isArray(body.keys) ? body.keys : [];
+      accessJwksCache = { url: jwksUrl, expiresAt: now + 5 * 60_000, keys };
+      jwk = keys.find(key => key.kid === header.kid && key.kty === "RSA" && (!key.alg || key.alg === "RS256") && (!key.use || key.use === "sig"));
+    }
+    if (!jwk) return false;
+    const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const signed = new TextEncoder().encode(parts[0] + "." + parts[1]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), signed);
+  } catch {
+    return false;
+  }
+}
