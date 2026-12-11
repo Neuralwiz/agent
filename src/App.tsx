@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowUp, Plus, Square, Copy, Check } from "lucide-react";
+import { ArrowUp, Plus, Square, Copy, Check, ExternalLink, Globe2, ShieldCheck } from "lucide-react";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; status?: string };
 type Activity = { id: string; label: string; detail?: string };
 type AgentEvent = { seq: number; kind: string; payload: Record<string, unknown> };
+type BrowserPage = { url: string; title: string; excerpt: string; controls: string[] };
 
 const id = () => crypto.randomUUID().replace(/-/g, "");
 const conversation = () => {
@@ -34,6 +35,8 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
+  const [page, setPage] = useState<BrowserPage | null>(null);
+  const [liveViewUrl, setLiveViewUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
@@ -55,6 +58,8 @@ export default function App() {
             restored.push({ id: event.seq + "-user", role: "user", text: String(payload.goal) });
           } else if (event.kind === "assistant.message" && typeof payload.text === "string") {
             restored.push({ id: event.seq + "-assistant", role: "assistant", text: String(payload.text), status: String(payload.status || "completed") });
+          } else if (event.kind === "browser.state" && typeof payload.url === "string") {
+            setPage({ url:String(payload.url), title:String(payload.title || new URL(String(payload.url)).hostname), excerpt:String(payload.excerpt || ""), controls:Array.isArray(payload.controls) ? payload.controls.filter((item): item is string => typeof item === "string").slice(0,5) : [] });
           }
         }
         setMessages(restored.slice(-80));
@@ -67,6 +72,10 @@ export default function App() {
     const payload = event.payload || {};
     if (event.kind === "activity") {
       setActivities(previous => [...previous, { id: id(), label: String(payload.label || "Working"), detail: payload.detail ? String(payload.detail) : undefined }].slice(-8));
+    } else if (event.kind === "browser.state" && typeof payload.url === "string") {
+      setPage({ url:String(payload.url), title:String(payload.title || new URL(String(payload.url)).hostname), excerpt:String(payload.excerpt || ""), controls:Array.isArray(payload.controls) ? payload.controls.filter((item): item is string => typeof item === "string").slice(0,5) : [] });
+    } else if (event.kind === "browser.liveview" && typeof payload.url === "string") {
+      setLiveViewUrl(String(payload.url));
     } else if (event.kind === "assistant.message") {
       setMessages(previous => [...previous, { id: id(), role: "assistant", text: String(payload.text || ""), status: String(payload.status || "completed") }]);
       setActivities([]);
@@ -89,6 +98,7 @@ export default function App() {
     setMessages(previous => [...previous, { id: id(), role: "user", text }]);
     setActivities([{ id: id(), label: "Thinking" }]);
     setNotice("");
+    setLiveViewUrl("");
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
@@ -135,6 +145,8 @@ export default function App() {
     setConversationId(next);
     setMessages([]);
     setActivities([]);
+    setPage(null);
+    setLiveViewUrl("");
     setNotice("");
   };
 
@@ -208,6 +220,23 @@ export default function App() {
               </div>
             ))}
           </div>
+        )}
+
+        {page && (
+          <aside className="page-context" aria-label="Active browser session">
+            <div className="page-context-top">
+              <span className="page-context-label"><span className="page-live-dot" /> LIVE BROWSER SESSION</span>
+              <span className="page-context-secure"><ShieldCheck size={12} /> Read-only</span>
+            </div>
+            <div className="page-context-site">
+              <span className="page-context-icon"><Globe2 size={17} /></span>
+              <span className="page-context-meta"><strong>{page.title}</strong><small>{page.url}</small></span>
+              {liveViewUrl && <button className="page-context-open" onClick={() => window.open(liveViewUrl, "_blank", "noopener,noreferrer")} aria-label="Open live browser"><ExternalLink size={15} /></button>}
+            </div>
+            {page.excerpt && <p className="page-context-excerpt">{page.excerpt}</p>}
+            {page.controls.length > 0 && <div className="page-context-controls">{page.controls.map((control,index) => <span key={control + index}>{control}</span>)}</div>}
+            {liveViewUrl && <button className="page-context-takeover" onClick={() => window.open(liveViewUrl, "_blank", "noopener,noreferrer")}>Take over this browser <ExternalLink size={12} /></button>}
+          </aside>
         )}
 
         {notice && <div className="notice">{notice}</div>}
