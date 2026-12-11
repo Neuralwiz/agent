@@ -102,10 +102,13 @@ export default function App() {
         const {value,done} = await reader.read();
         if (done) break;
         buffer += decoder.decode(value,{stream:true});
-        const frames = buffer.split("\n\n");
+        const frames = buffer.split("
+
+");
         buffer = frames.pop() || "";
         for (const frame of frames) {
-          const dataLine = frame.split("\n").find(line=>line.startsWith("data: "));
+          const dataLine = frame.split("
+").find(line=>line.startsWith("data: "));
           if (!dataLine) continue;
           try { handleEvent(JSON.parse(dataLine.slice(6)) as AgentEvent); } catch { /* malformed event is ignored, not treated as proof */ }
         }
@@ -120,7 +123,12 @@ export default function App() {
     }
   };
 
-  const stop = async () => {\n    try {\n      const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",headers:{"authorization":"Bearer "+token}});\n      if (!response.ok) abortRef.current?.abort();\n    } catch { abortRef.current?.abort(); }\n  };
+  const stop = async () => {
+    try {
+      const response = await fetch("/api/cancel?conversation="+encodeURIComponent(conversationId),{method:"POST",headers:{"authorization":"Bearer "+token}});
+      if (!response.ok) abortRef.current?.abort();
+    } catch { abortRef.current?.abort(); }
+  };
   return <main className="app-shell">
     <header className="topbar">
       <a className="brand" href="/" aria-label="Agent home"><span className="brand-mark"><Sparkles size={16}/></span><span>agent</span></a>
