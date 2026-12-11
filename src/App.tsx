@@ -224,3 +224,4 @@ export default function App() {
       <div className="settings-foot"><span><LockKeyhole size={13}/> Private connection</span><button onClick={()=>setShowSettings(false)}>Done</button></div>
     </section></div>}
   </main>;
+}
