@@ -32,6 +32,10 @@ export async function runAgentTurn(input: {
   const hosts = [...new Set([...(Array.isArray(priorHosts) ? priorHosts.filter((host): host is string => typeof host === "string") : []), ...explicitHostsFromOwnerText(input.ownerText)])].slice(0, 12);
   await input.storage.put("agent:allowed-hosts", hosts);
   let actionCount = 0;
+  let lastFingerprint = "";
+  let stagnationCount = 0;
+  let lastActionKey = "";
+  let lastActionFingerprint = "";
   const receipts: ToolReceipt[] = [];
   let lastObservation: Record<string, unknown> | null = null;
   const browser = new BrowserRunClient({
@@ -39,11 +43,20 @@ export async function runAgentTurn(input: {
     onSession: async () => input.emit("browser.state", { phase: "connected" })
   });
   const registry = new CapabilityRegistry();
-  const addObservation = async (observation: {url:string;title:string;text:string;controls:unknown[];observedAt:string}) => {
+  const addObservation = async (observation: {url:string;title:string;text:string;controls:Array<{name:string;enabled:boolean;visible:boolean;filled?:boolean}>;scrollY:number;scrollHeight:number;observedAt:string}) => {
     lastObservation = observation as unknown as Record<string, unknown>;
-    await input.emit("browser.state", { phase: "observed", url: observation.url, title: observation.title, controls: observation.controls.length });
+    const fingerprint = JSON.stringify({url:observation.url,title:observation.title,text:observation.text.slice(0,2200),controls:observation.controls.map(control=>[control.name,control.enabled,control.visible,control.filled]),scrollY:observation.scrollY,scrollHeight:observation.scrollHeight});
+    const changed = fingerprint !== lastFingerprint;
+    stagnationCount = changed ? 0 : stagnationCount + 1;
+    lastFingerprint = fingerprint;
+    await input.emit("browser.state", { phase:"observed", url:observation.url, title:observation.title, controls:observation.controls.length, stateChanged:changed, stagnationCount });
     await input.emit("evidence.recorded", { kind:"observation", status:"passed", summary:"A fresh page snapshot was captured.", references:[{kind:"url",id:observation.url}] });
-    return { url: observation.url, title: observation.title, pageText: observation.text, controls: observation.controls, observedAt: observation.observedAt };
+    return { url:observation.url, title:observation.title, pageText:observation.text, controls:observation.controls, scrollY:observation.scrollY, scrollHeight:observation.scrollHeight, progress:{stateChanged:changed,stagnationCount}, observedAt:observation.observedAt };
+  };
+  const guardRepeatedAction = (key:string) => {
+    if (lastActionKey === key && lastActionFingerprint === lastFingerprint) throw new Error("BROWSER_STAGNATION_LIMIT");
+    lastActionKey = key;
+    lastActionFingerprint = lastFingerprint;
   };
   registry.register({
     name: "browser_open", risk: "read", description: "Open a public HTTPS URL explicitly supplied by the owner, inside the owner's host scope.",
@@ -63,6 +76,7 @@ export async function runAgentTurn(input: {
     execute: async () => {
       actionCount++;
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      if (stagnationCount >= 3) throw new Error("BROWSER_STAGNATION_LIMIT");
       return addObservation(await browser.observe());
     }
   });
@@ -72,6 +86,7 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      guardRepeatedAction("click:"+string(args.label));
       await input.emit("activity", { label:"Interacting with page", detail:string(args.label) });
       return addObservation(await browser.click(string(args.label)));
     }
@@ -82,6 +97,7 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      guardRepeatedAction("scroll:"+string(args.direction));
       return addObservation(await browser.scroll(string(args.direction) as "up" | "down"));
     }
   });
@@ -91,6 +107,7 @@ export async function runAgentTurn(input: {
     execute: async () => {
       actionCount++;
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      guardRepeatedAction("back");
       return addObservation(await browser.back());
     }
   });
@@ -100,6 +117,7 @@ export async function runAgentTurn(input: {
     execute: async args => {
       actionCount++;
       if (actionCount > input.maxActions) throw new Error("MISSION_ACTION_BUDGET_EXCEEDED");
+      guardRepeatedAction("fill:"+string(args.field));
       await input.emit("activity", { label:"Filling an explicitly requested draft field", detail:string(args.field) });
       return addObservation(await browser.fill(string(args.field),string(args.value)));
     }
@@ -133,7 +151,7 @@ export async function runAgentTurn(input: {
         const code = error instanceof Error ? error.message : "TOOL_EXECUTION_FAILED";
         toolResult = { ok:false, code };
         if (code === "OWNER_APPROVAL_REQUIRED" || code.startsWith("OWNER_APPROVAL_REQUIRED:")) status = "waiting_owner";
-        if (code.startsWith("BROWSER_") && code.includes("UNKNOWN")) status = "unknown";
+        if (code.startsWith("BROWSER_") && (code.includes("UNKNOWN") || code.includes("STAGNATION"))) status = "unknown";
         await input.emit("activity", { label:"Action stopped safely", detail:code });
       }
       receipts.push({ tool:call.function.name, status:receiptStatus });
@@ -152,6 +170,10 @@ export async function runAgentTurn(input: {
   } else if (status === "completed" && requiresBrowser && !lastObservation) {
     status = "unknown";
     answer = "I could not capture a reliable page observation, so I am not claiming that I inspected the website. The browser result needs another attempt.";
+  }
+  if (status === "completed" && stagnationCount >= 3) {
+    status = "unknown";
+    answer = "The page stopped changing after repeated observations. I stopped rather than repeat actions, and the requested outcome is not verified.";
   }
   const checked = validateAnswer(answer,receipts);
   if (checked.violations.length) {
