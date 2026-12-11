@@ -36,7 +36,8 @@ The Browser Run adapter:
 - creates a persistent provider session;
 - reconnects to a page target through the typed binding;
 - issues a narrow set of CDP commands;
-- records a compact page observation;
+- records a compact page observation with scroll position and non-sensitive filled-state metadata;
+- detects repeated no-progress actions and stops rather than looping;
 - filters browser network requests to owner-scoped hosts and read-oriented methods;
 - exposes a short-lived Live View URL to the authenticated owner.
 
