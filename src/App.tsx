@@ -65,6 +65,7 @@ export default function App() {
       setActivities([]);
     } else if (event.kind === "mission.finished") {
       setMissionStatus(String(payload.status||"completed"));
+      if (payload.status === "cancelled") {\n        setMessages(previous => [...previous,{id:id(),role:"assistant",text:"Stopped. I did not mark the requested outcome as completed.",status:"cancelled"}]);\n        setActivities([]);\n      }
     } else if (event.kind === "mission.error") {
       setNotice(String(payload.code||"AGENT_RUNTIME_FAILED"));
       setMissionStatus("error");
