@@ -8,6 +8,26 @@ type AgentEvent = { seq: number; kind: string; payload: Record<string, unknown> 
 type BrowserPage = { url: string; title: string; excerpt: string; controls: string[] };
 
 const id = () => crypto.randomUUID().replace(/-/g, "");
+
+function readableError(code: string) {
+  const messages: Record<string, string> = {
+    CLOUDFLARE_ACCESS_REQUIRED: "Your Cloudflare Access session is missing or expired. Sign in again, then retry.",
+    JOURNAL_SIGNING_KEY_NOT_CONFIGURED: "The conversation journal is not configured on the server. The owner needs to check the Agent Worker secret.",
+    JOURNAL_INTEGRITY_FAILED: "The conversation history failed its integrity check. No new answer was accepted.",
+    JOURNAL_REVIEW_REQUIRED: "This conversation has reached its journal review limit. Start a new conversation to continue.",
+    MODEL_NOT_CONFIGURED: "The AI model connection is not configured.",
+    MODEL_UPSTREAM_FAILED: "The AI service did not return a usable response. Please retry in a moment.",
+    MISSION_ALREADY_RUNNING: "This conversation is already processing a message. Wait for it to finish, then retry.",
+    MISSION_ACTION_BUDGET_EXCEEDED: "The task reached its safe action limit before it could finish.",
+    TURN_ALREADY_RECORDED: "This message was already processed. Send it again as a new message if you still need help.",
+    TURN_ALREADY_RUNNING: "This message is already being processed."
+  };
+  if (messages[code]) return messages[code];
+  if (code.startsWith("BROWSER_")) return "The browser session could not complete that step. The task was stopped safely.";
+  if (code.startsWith("MODEL_")) return "The AI service is temporarily unavailable. Please retry in a moment.";
+  if (code.startsWith("MISSION_")) return "The task could not continue safely. Please try again with a new message.";
+  return "Agent could not complete this message. Please retry. (" + code + ")";
+}
 const conversation = () => {
   const key = "agent.conversation.v1";
   try {
@@ -107,7 +127,10 @@ export default function App() {
         setActivities([]);
       }
     } else if (event.kind === "mission.error") {
-      setNotice(String(payload.code || "Something went wrong"));
+      const code = String(payload.code || "AGENT_RUNTIME_FAILED");
+      setMessages(previous => [...previous, { id:id(), role:"assistant", text:readableError(code), status:"failed" }]);
+      setNotice("");
+      setActivities([]);
     }
     requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }));
   };
@@ -143,17 +166,24 @@ export default function App() {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split("\n\n");
+        const frames = buffer.split(/\r?\n\r?\n/);
         buffer = frames.pop() || "";
         for (const frame of frames) {
-          const dataLine = frame.split("\n").find(line => line.startsWith("data: "));
-          if (!dataLine) continue;
-          try { handleEvent(JSON.parse(dataLine.slice(6)) as AgentEvent); } catch { /* ignore */ }
+          const data = frame.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
+          if (!data) continue;
+          try { handleEvent(JSON.parse(data) as AgentEvent); } catch { /* ignore malformed frames */ }
         }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        const data = buffer.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
+        if (data) { try { handleEvent(JSON.parse(data) as AgentEvent); } catch { /* ignore malformed final frame */ } }
       }
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
-        setNotice(error instanceof Error ? error.message : "Something went wrong");
+        const code = error instanceof Error ? error.message : "AGENT_RUNTIME_FAILED";
+        setMessages(previous => [...previous, { id:id(), role:"assistant", text:readableError(code), status:"failed" }]);
+        setNotice("");
       }
     } finally {
       setBusy(false);
