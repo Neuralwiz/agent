@@ -121,8 +121,16 @@ export async function completeTurn(input: {
   try {
     const operation = async () => {
       if (typeof input.gateway.streamTurn === "function") {
-        const response = await input.gateway.streamTurn({ model:input.model, messages:input.messages, tools:input.tools });
-        return readModelStream(response, input.onDelta, input.signal);
+        try {
+          const response = await input.gateway.streamTurn({ model:input.model, messages:input.messages, tools:input.tools });
+          return await readModelStream(response, input.onDelta, input.signal);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          // The companion gateway may not be deployed yet. Fall back only when
+          // the RPC method itself is absent; never retry provider failures and
+          // accidentally spend credits twice.
+          if (!/no such (rpc )?method|unknown rpc method|method .*not found/i.test(message)) throw error;
+        }
       }
       return input.gateway.completeTurn({ model:input.model, messages:input.messages, tools:input.tools });
     };
