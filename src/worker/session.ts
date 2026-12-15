@@ -152,6 +152,11 @@ export class AgentSession {
     await this.#ctx.storage.put(turnKey, { status:"running", firstSeq:first.seq });
     push(first);
     const emit = async (kind:string, payload:Record<string,unknown>) => {
+      if (kind === "assistant.delta") {
+        const delta = typeof payload.delta === "string" ? payload.delta.slice(0, 4000) : "";
+        if (delta) push({ id:uuid(), seq:0, kind, at:new Date().toISOString(), payload:{ delta, missionId, turnId } });
+        return;
+      }
       if (kind === "browser.liveview") {
         // Live View URLs are bearer credentials: stream them once, never persist them.
         push({ id:uuid(), seq:0, kind, at:new Date().toISOString(), payload:{ ...payload, missionId, turnId } });
