@@ -122,8 +122,22 @@ export default function App() {
     } else if (event.kind === "mission.review") {
       reviewRef.current = typeof payload.summary === "string" ? payload.summary : "";
       setActivities(previous => [...previous, { id:id(), label:"Independent review", detail:String(payload.verdict || "review unavailable") }].slice(-8));
+    } else if (event.kind === "assistant.delta" && typeof payload.delta === "string") {
+      const streamId = "stream-" + String(payload.turnId || "active");
+      const delta = payload.delta;
+      setMessages(previous => {
+        const index = previous.findIndex(message => message.id === streamId);
+        if (index < 0) return [...previous, { id:streamId, role:"assistant", text:delta, status:"streaming" }];
+        return previous.map((message, i) => i === index ? { ...message, text:message.text + delta } : message);
+      });
     } else if (event.kind === "assistant.message") {
-      setMessages(previous => [...previous, { id: id(), role: "assistant", text: String(payload.text || ""), status: String(payload.status || "completed"), review: reviewRef.current }]);
+      const streamId = "stream-" + String(payload.turnId || "active");
+      const completed = { id:streamId, role:"assistant" as const, text:String(payload.text || ""), status:String(payload.status || "completed"), review:reviewRef.current };
+      setMessages(previous => {
+        const index = previous.findIndex(message => message.id === streamId);
+        if (index < 0) return [...previous, completed];
+        return previous.map((message, i) => i === index ? completed : message);
+      });
       reviewRef.current = "";
       setActivities([]);
     } else if (event.kind === "mission.finished") {
