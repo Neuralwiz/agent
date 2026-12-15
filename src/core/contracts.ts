@@ -56,7 +56,7 @@ export interface FetcherLike {
 
 export interface AgentEnv {
   SESSIONS: DurableObjectNamespace;
-  MODEL_GATEWAY: { health(): Promise<{ ok: boolean }>; completeTurn(input: { model: string; messages: import('./model').ModelMessage[]; tools: import('./model').ModelTool[] }): Promise<{ message: import('./model').ModelMessage; finishReason: string }>; streamTurn(input: { model: string; messages: import\('.\/model'\)\.ModelMessage\[\]; tools: import\('.\/model'\)\.ModelTool\[\] }): Promise<Response> };
+  MODEL_GATEWAY: { health(): Promise<{ ok: boolean }>; completeTurn(input: { model: string; messages: import('./model').ModelMessage[]; tools: import('./model').ModelTool[] }): Promise<{ message: import('./model').ModelMessage; finishReason: string }>; streamTurn(input: { model: string; messages: import('./model').ModelMessage[]; tools: import('./model').ModelTool[] }): Promise<Response> };
   BROWSER: BrowserRunBinding;
   ASSETS: FetcherLike;
   XAI_MODEL?: string;
