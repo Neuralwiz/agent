@@ -35,6 +35,9 @@ export async function readModelStream(
   let finishReason = "unknown";
   let sawDone = false;
   const calls = new Map<number, StreamToolCall>();
+  const cancelOnAbort = () => { void reader.cancel().catch(() => undefined); };
+  signal?.addEventListener("abort", cancelOnAbort, { once:true });
+  if (signal?.aborted) cancelOnAbort();
 
   const consumeFrame = async (frame: string) => {
     const data = frame.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
@@ -93,8 +96,10 @@ export async function readModelStream(
     if (signal?.aborted) throw new Error("AGENT_ABORTED");
     throw error;
   } finally {
+    signal?.removeEventListener("abort", cancelOnAbort);
     reader.releaseLock();
   }
+  if (signal?.aborted) throw new Error("AGENT_ABORTED");
 
   const toolCalls = [...calls.entries()].sort(([a],[b]) => a-b).map(([,call]) => call);
   if (!content && !toolCalls.length) throw new Error(sawDone ? "MODEL_RESPONSE_EMPTY" : "MODEL_STREAM_INCOMPLETE");
@@ -118,13 +123,18 @@ export async function completeTurn(input: {
     throw new Error("MODEL_NOT_CONFIGURED");
   }
   if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
+  const timeoutMs = input.timeoutMs ?? 120_000;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const streamSignal = input.signal ? AbortSignal.any([input.signal, timeoutSignal]) : timeoutSignal;
   try {
     const operation = async () => {
       if (typeof input.gateway.streamTurn === "function") {
         try {
           const response = await input.gateway.streamTurn({ model:input.model, messages:input.messages, tools:input.tools });
-          return await readModelStream(response, input.onDelta, input.signal);
+          return await readModelStream(response, input.onDelta, streamSignal);
         } catch (error) {
+          if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
+          if (timeoutSignal.aborted) throw new Error("MODEL_TIMEOUT");
           const message = error instanceof Error ? error.message : "";
           // The companion gateway may not be deployed yet. Fall back only when
           // the RPC method itself is absent; never retry provider failures and
@@ -135,9 +145,11 @@ export async function completeTurn(input: {
       return input.gateway.completeTurn({ model:input.model, messages:input.messages, tools:input.tools });
     };
     return await withTimeout(operation(), {
-      timeoutMs: input.timeoutMs ?? 120_000, timeoutCode: "MODEL_TIMEOUT", signal: input.signal
+      timeoutMs, timeoutCode: "MODEL_TIMEOUT", signal: input.signal
     });
   } catch (error) {
+    if (input.signal?.aborted) throw new Error("AGENT_ABORTED");
+    if (timeoutSignal.aborted) throw new Error("MODEL_TIMEOUT");
     throw new Error(error instanceof Error && /^[A-Z0-9_:.-]{3,100}$/.test(error.message) ? error.message : "MODEL_UPSTREAM_FAILED");
   }
 }
