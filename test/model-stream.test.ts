@@ -45,4 +45,15 @@ describe("readModelStream", () => {
   it("rejects malformed provider frames instead of accepting partial output", async () => {
     await expect(readModelStream(streamOf("data: {not-json}\n\n"))).rejects.toThrow("MODEL_STREAM_INVALID");
   });
+  it("cancels the upstream reader when the owner stops the turn", async () => {
+    let cancelled = false;
+    const response = new Response(new ReadableStream<Uint8Array>({
+      cancel() { cancelled = true; }
+    }));
+    const controller = new AbortController();
+    const pending = readModelStream(response, undefined, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toThrow("AGENT_ABORTED");
+    expect(cancelled).toBe(true);
+  });
 });
