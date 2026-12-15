@@ -60,7 +60,7 @@ const json = (value: string) => { try { return JSON.parse(value) as Record<strin
 export async function runAgentTurn(input: {
   ownerText: string;
   history: ModelMessage[];
-  modelGateway: { completeTurn(input: { model: string; messages: ModelMessage[]; tools: ModelTool[] }): Promise<{ message: ModelMessage; finishReason: string }> };
+  modelGateway: { completeTurn(input: { model: string; messages: ModelMessage[]; tools: ModelTool[] }): Promise<{ message: ModelMessage; finishReason: string }>; streamTurn?(input: { model: string; messages: ModelMessage[]; tools: ModelTool[] }): Promise<Response> };
   model: string;
   browserBinding: BrowserRunBinding;
   storage: { get(key:string):Promise<unknown>; put(key:string,value:unknown):Promise<void> };
@@ -221,7 +221,8 @@ export async function runAgentTurn(input: {
       model: input.model,
       messages,
       tools: registry.definitions().map(tool => ({ type:"function" as const, function:tool.function })),
-      signal: input.signal
+      signal: input.signal,
+      onDelta: delta => input.emit("assistant.delta", { delta })
     });
     messages.push(response.message);
     const calls = response.message.tool_calls ?? [];
